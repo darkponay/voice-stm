@@ -1,0 +1,78 @@
+<h2>Trunk</h2>
+<p>Device > Trunk lists the SIP trunks to the providers. Add New asks for the provider first: it fills in what is known of
+it. The other values come from the provider's documentation or its control panel.</p>
+
+<h3>SIP Trunk Status</h3>
+<dl>
+  <dt>Registered, In service</dt>
+  <dd>The provider accepted this server, and CUCM answers on the trunk's port.</dd>
+  <dt>Refused by the provider</dt>
+  <dd>The user name, the authentication name or the password is wrong.</dd>
+  <dt>Not registered, The provider does not answer</dt>
+  <dd>Check the server, the port and the transport, and that the firewall lets this server reach it.</dd>
+  <dt>CUCM does not answer on this trunk's port</dt>
+  <dd>The SIP trunk is not set in CUCM yet, or its address, its port or its security profile's incoming port differs from the
+    trunk's page.</dd>
+  <dt>Not applied yet</dt>
+  <dd>The trunk is saved, and goes in service with Apply Config.</dd>
+  <dt>Disabled</dt>
+  <dd>Enabled is No on its page.</dd>
+</dl>
+<p>The status is read from Asterisk every 15 seconds.</p>
+
+<h3>Provider Account</h3>
+<dl>
+  <dt>Provider Recognizes This Server By</dt>
+  <dd>Registration: with a user name and a password, as most providers. IP address: the provider accepts this server's public
+    address, without registration.</dd>
+  <dt>Password</dt>
+  <dd>Leave the field empty to keep the saved one: it is never shown again. For another server or user name, type it again.</dd>
+  <dt>Provider Addresses</dt>
+  <dd>Where the provider's calls come from, when it is not only from its server's addresses. Calls from any other address are
+    refused.</dd>
+</dl>
+
+<h3>Numbers</h3>
+<dl>
+  <dt>Main Number, Other Numbers</dt>
+  <dd>The trunk's numbers. A call from CUCM keeps its caller's number if it is one of these; otherwise it shows the main
+    number, because providers refuse numbers that are not yours.</dd>
+  <dt>Country Code, International Prefix, National Prefix</dt>
+  <dd>How numbers are dialed where the trunk is. For France: 33, 00 and 0.</dd>
+  <dt>Numbers Sent to the Provider</dt>
+  <dd>The form the provider asks for.</dd>
+  <dt>Called Number Read From</dt>
+  <dd>If incoming calls reach CUCM with the user name in place of the number called, choose the To header.</dd>
+  <dt>Caller's Number Sent In</dt>
+  <dd>If the person called sees another number than the caller's, try another header.</dd>
+</dl>
+
+<h3>Calls</h3>
+<dl>
+  <dt>Maximum Calls</dt>
+  <dd>Both ways together. Emergency calls always go through.</dd>
+  <dt>Allow International Calls, Blocked Prefixes</dt>
+  <dd>Calls to another country code are refused unless you allow them; calls to a blocked prefix always are.</dd>
+</dl>
+
+<h3>Cisco Unified CM</h3>
+<p>Each trunk has its CUCM port. Once the trunk is saved, "To Set in Cisco Unified CM Administration" on its page lists the
+SIP Trunk Security Profile, the SIP Profile, the SIP Trunk and the Route Pattern to add in CUCM, with their values. Cisco STM
+changes nothing in CUCM.</p>
+
+<h3>Buttons</h3>
+<dl>
+  <dt>Save</dt>
+  <dd>Checks the values and writes them. Calls do not change yet.</dd>
+  <dt>Apply Config</dt>
+  <dd>Puts what is saved in service, for every trunk and the SIP settings at once. If Asterisk refuses it, the previous
+    configuration comes back and the page says why.</dd>
+  <dt>Delete</dt>
+  <dd>Asks first. The trunk goes out of service at the next Apply Config.</dd>
+</dl>
+
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="{{ help_url }}/sip-settings">SIP Settings</a></li>
+  <li><a href="{{ help_url }}/overview">Cisco STM Administration Overview</a></li>
+</ul>

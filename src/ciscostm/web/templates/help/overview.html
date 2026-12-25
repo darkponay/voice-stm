@@ -1,0 +1,47 @@
+<h2>Cisco STM Administration Overview</h2>
+<p>Cisco STM (Cisco SIP Trunk Manager) registers SIP trunks to telephone providers. Cisco Unified Communications
+Manager cannot register a SIP trunk with a user name and a password, as many providers ask: Cisco STM does it, and hands
+each provider to CUCM as a SIP trunk of its own.</p>
+
+<h3>How a call goes</h3>
+<ul>
+  <li><b>Incoming</b>: the provider sends the call to this server, which recognizes the trunk, writes the numbers as CUCM
+    expects them, and sends the call to the first CUCM node that answers.</li>
+  <li><b>Outgoing</b>: CUCM sends the call to this server, on the port of the trunk it chose. Cisco STM checks the number
+    (international calls, blocked prefixes, number of calls), writes it as the provider expects it, and sends the
+    call.</li>
+</ul>
+<p>The calls go through Asterisk, a SIP server that Cisco STM installs and configures. Nothing is set in Asterisk itself.</p>
+
+<h3>To begin</h3>
+<ol>
+  <li>System > <a href="{{ help_url }}/sip-settings">SIP Settings</a>: this server's address and the CUCM nodes.</li>
+  <li>Device > <a href="{{ help_url }}/trunks">Trunk</a>: add a trunk with the account the provider gave.</li>
+  <li>Click <b>Apply Config</b>: the trunk registers.</li>
+  <li>In Cisco Unified CM Administration, add the SIP trunk as the trunk's page says, then a route pattern.</li>
+  <li>Test a call each way.</li>
+</ol>
+
+<h3>How the pages work</h3>
+<p>The pages copy the look of Cisco Unified CM Administration:</p>
+<ul>
+  <li>The <b>header</b> shows the user logged in, About and Logout, the Navigation menu (this server's applications, and
+    Cisco Unified CM Administration) and Skip to Content.</li>
+  <li>The <b>menu bar</b>: System, Device and Help.</li>
+  <li>The <b>title bar</b> holds the page's title and its Related Links; the <b>toolbar</b> below it holds the
+    page's actions (Save, Delete, Apply Config…), repeated at the bottom of the page.</li>
+  <li>The <b>Status</b> box tells what the last action did, or "Status: Ready".</li>
+  <li>A <b>Find and List</b> page lists records 50 per page, with a search row: a field, a condition (begins
+    with, contains, ends with, is exactly, is empty, is not empty) and a text, then Find.</li>
+</ul>
+<p>Every administrator manages every trunk; each change is logged with the administrator's user ID. Who is an administrator
+is decided in CUCM, for all the applications of this server: see <a href="{{ apps_help }}/administrators">Administrators</a> in
+Cisco Apps' help. The time zone of the times shown is set on Cisco Apps Administration too.</p>
+
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="{{ help_url }}/trunks">Trunk</a></li>
+  <li><a href="{{ help_url }}/sip-settings">SIP Settings</a></li>
+  <li><a href="{{ help_url }}/login">Login and Sessions</a></li>
+  <li><a href="{{ help_url }}/about">About Page</a></li>
+</ul>

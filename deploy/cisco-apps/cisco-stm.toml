@@ -1,0 +1,2 @@
+# Cisco STM on this host (cisco-apps' preset gives its name and its address). Written by Cisco STM's deploy/install.sh.
+shared_login = true

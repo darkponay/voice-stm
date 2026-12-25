@@ -1,0 +1,33 @@
+# Cisco STM: the bootstrap file, /etc/cisco-stm/config.toml (or CISCO_STM_CONFIG / --config).
+#
+# It holds only what Cisco STM needs before its database and its config page exist: where
+# the database is, where the service listens, and the config page's own address.
+# deploy/install.sh writes it for this host from config.example.toml, and never overwrites
+# it afterwards. Edit it by hand only to change the config page's address or where Cisco STM
+# listens (then: systemctl restart cisco-stm). A setting of the config page written here
+# is ignored ("cisco-stm check" and "cisco-stm settings" name it): set it on the page.
+#
+# Every other setting is set on the config page and kept in the database: System > SIP Settings; the SIP
+# trunks have their page. No password and no secret file: the config page keeps the trunks' passwords in
+# the database too, readable by the cisco-stm user only. "cisco-stm settings" lists every setting and
+# where it comes from. The login, CUCM's settings and the time zone are cisco-apps', the same for
+# every application of the host (Navigation > Cisco Apps Administration).
+
+[database]
+# An absolute path. The database also keeps the passwords set on the config page (the trunks'):
+# Cisco STM makes it readable by its own user only (0600); keep its backups as private.
+# Asterisk's files are next to it, in asterisk/.
+path = "/var/lib/cisco-stm/cisco-stm.db"
+
+[web]
+# The service listens on a Unix socket that only Apache can open (recommended on a shared
+# host: no other local program can pretend to be Apache).
+listen_socket = "/run/cisco-stm/http.sock"
+# Or, if listen_socket is empty, on this TCP address:
+listen_host = "127.0.0.1"
+listen_port = 8088
+# TCP only: the addresses Apache connects from; the config page refuses every other one.
+trusted_proxies = ["127.0.0.1", "::1"]
+# The config page (HTTPS only). Every form's origin is checked against it. Apache sends these pages to the service's
+# /ui/ path (see deploy/apache/cisco-stm-ssl.conf).
+admin_base_url = "https://svc.example.net/stm"

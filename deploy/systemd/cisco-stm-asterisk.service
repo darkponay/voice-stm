@@ -1,0 +1,41 @@
+[Unit]
+Description=Cisco STM's Asterisk (the SIP trunks' calls)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=cisco-stm
+Group=cisco-stm
+Environment=LD_LIBRARY_PATH=/opt/cisco-stm/asterisk/lib
+# Its folders, and its first files; later ones are written by "Apply Config" on the config page.
+ExecStartPre=/opt/cisco-stm/venv/bin/cisco-stm --config /etc/cisco-stm/config.toml asterisk-config
+ExecStart=/opt/cisco-stm/asterisk/sbin/asterisk -f -C /var/lib/cisco-stm/asterisk/etc/asterisk.conf
+# "Apply Config" stops Asterisk when a port or an address changes: systemd starts it again.
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+LimitNOFILE=16384
+UMask=0077
+
+# /run/cisco-stm-asterisk: its control socket, for the cisco-stm user only.
+RuntimeDirectory=cisco-stm-asterisk
+RuntimeDirectoryMode=0700
+StateDirectory=cisco-stm
+StateDirectoryMode=0700
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

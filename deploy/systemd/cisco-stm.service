@@ -1,0 +1,42 @@
+[Unit]
+Description=Cisco STM (Cisco SIP Trunk Manager)
+# cisco-apps: the login. Cisco STM starts without it, and the calls never need it.
+After=network-online.target cisco-apps.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=cisco-stm
+Group=cisco-stm
+ExecStart=/opt/cisco-stm/venv/bin/cisco-stm --config /etc/cisco-stm/config.toml serve
+Restart=on-failure
+RestartSec=5
+# Stopping waits for nothing: a run cut short is marked so, and the next one goes on from there.
+TimeoutStopSec=30
+UMask=0027
+
+# /run/cisco-stm: the Unix socket Apache connects to (web.listen_socket).
+# Only the cisco-stm group (which www-data joins) can reach it.
+RuntimeDirectory=cisco-stm
+RuntimeDirectoryMode=0750
+# /var/lib/cisco-stm: the database (database.path).
+StateDirectory=cisco-stm
+StateDirectoryMode=0700
+# Passwords are set on the config page and kept in the database (0600): no secret file.
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
