@@ -14,7 +14,7 @@ dist/
 *.db-wal
 *.db-shm
 
-# The Docker bridge's settings and data (compose.yml), as long as its files are here
+# Settings and data of a trial in this folder
 /.env
 /data/
 *.sqlite3*

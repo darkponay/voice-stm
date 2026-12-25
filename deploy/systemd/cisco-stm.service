@@ -11,7 +11,7 @@ Group=cisco-stm
 ExecStart=/opt/cisco-stm/venv/bin/cisco-stm --config /etc/cisco-stm/config.toml serve
 Restart=on-failure
 RestartSec=5
-# Stopping waits for nothing: a run cut short is marked so, and the next one goes on from there.
+# A request in progress has 25 seconds to finish. The calls go on: Asterisk has a unit of its own.
 TimeoutStopSec=30
 UMask=0027
 

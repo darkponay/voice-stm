@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from ciscoapps_client import Session
 
 SECRETS = ("password", "secret")  # the kinds of field never shown again: one line, several lines
-ENTRY_BODY = 256 * 1024  # a page's form, with pasted certificates
+ENTRY_BODY = 256 * 1024  # a page's form
 SECRET_NOT_KEPT = "What was typed here was not kept (it is never shown again): type it again."
 CHANGED_MEANWHILE = ("This entry was changed meanwhile by {by}: nothing was saved. The page shows it as it is now: make your "
                      "changes again, then “Save”.")

@@ -137,7 +137,7 @@ def test_a_date_as_cucms_home_page_writes_it():
 def test_far_dates_never_break_a_page(web):  # noqa: F811
     _, state, _, admin = web
     state.shared = dataclasses.replace(state.shared, timezone="Europe/Paris")  # past year 9999 there, east of UTC
-    never = "9999-12-31T23:59:59+00:00"  # a certificate "valid until" with no end (RFC 5280)
+    never = "9999-12-31T23:59:59+00:00"  # a date with no end
     assert admin._when(never) == never and admin._long_when(never) == never  # shown as stored, no 500
     assert admin._when("2026-11-24T01:10:00+00:00") == "2026-11-24 02:10 CET"
 

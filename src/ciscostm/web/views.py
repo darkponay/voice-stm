@@ -174,7 +174,7 @@ class AdminViews(CommonPages, SettingsPages, HelpPages, TrunkPages):
             moment = moment.replace(tzinfo=UTC)
         try:
             local = moment.astimezone(self._tz)
-        except (OverflowError, ValueError, OSError):  # e.g. a certificate "valid until 9999-12-31", east of UTC
+        except (OverflowError, ValueError, OSError):  # e.g. 9999-12-31, east of UTC
             return None
         zone = local.strftime("%Z")
         if not zone or " " in zone or len(zone) > 6:  # e.g. Windows' "Paris, Madrid": the offset instead

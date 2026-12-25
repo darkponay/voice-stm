@@ -43,7 +43,8 @@ Also:
 - Only the CUCM nodes' addresses may call out, and only the providers' addresses may call in.
 - Calls to another country code are refused unless the trunk allows them. A number that is not the
   trunk's is replaced by its main number.
-- Emergency numbers go through whatever a trunk's limits.
+- Emergency numbers go through whatever a trunk's limits: the ones listed on System > SIP Settings,
+  France's at first.
 - If the first CUCM node does not answer, incoming calls go to the next.
 
 Not included: voicemail, recording, conferences, phones; SIP over IPv6; creating the SIP trunk in
@@ -109,6 +110,10 @@ the CUCM nodes on **System > SIP Settings**, add a trunk on **Device > Trunk**, 
 Config**, and add the SIP trunk in CUCM as the trunk's page says. The help (**Help >
 Contents**, "To begin") takes you through it.
 
+**Outside France, set your country's emergency numbers** on **System > SIP Settings**: the
+list holds France's (112, 15, 17, 18, 114, 115, 119). A number that is not in it, such as 911
+or 999, is refused when the trunk already has its Maximum Calls.
+
 ### Upgrade
 
 The same as the install, with the same link: **Software Upgrades > Install/Upgrade** (or,
@@ -123,16 +128,6 @@ The settings and the data stay; cisco-stm restarts, and Asterisk only when it ch
 restart cuts the calls in progress). `/etc/cisco-stm/config.toml` is left as it is: a
 setting still in it that is no longer read there is ignored, and `cisco-stm check` and
 `cisco-stm settings` name it.
-
-From version 0.1 (it had a login page and CUCM settings of its own), the database is
-upgraded when the new version starts: the trunks, their passwords and the SIP settings
-stay, and Asterisk's files do not change; the CUCM settings, the CUCM account's password,
-the administrators and the time zone are deleted, as cisco-apps has its own. That cannot
-be undone: to be able to go back, copy `/var/lib/cisco-stm` first
-(`systemctl stop cisco-stm`, `cp -a`, then `systemctl start cisco-stm`: the installation
-keeps a copy of the installed version only when it runs). In CUCM, the account
-`cisco-stm-api` and the `Cisco STM API` access control group are no longer used, unless
-cisco-apps uses that account.
 
 ### Uninstall
 

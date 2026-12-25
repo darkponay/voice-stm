@@ -525,7 +525,7 @@ apache() {
 }
 
 # take_back: Apache refused what put wrote. Each file it replaced comes back from its .bak; each
-# new one is removed (as Cisco UMB's installer does).
+# new one is removed.
 take_back() {
     local entry dest
     for entry in "${PLACED[@]}"; do

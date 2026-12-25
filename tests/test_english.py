@@ -1,8 +1,5 @@
-"""English everywhere, as in Cisco PDM (the user's choice), except what the users receive: the
-config site, the command line and the jobs' messages are written in English in the code and the
-templates, without a translation layer. Only the end-user texts have other languages (the emails
-and the answers to email to voicemail, in each user's Unity Connection language): um/texts.py,
-tests/test_texts.py."""
+"""English everywhere: the config site, the command line and the messages are written in English in the code and the
+templates, without a translation layer."""
 
 from __future__ import annotations
 
@@ -20,11 +17,7 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "ciscostm"
 TEMPLATES = SRC / "web" / "templates"
 # What the translation layer marked texts with, in the code and the templates.
 MARKERS = {"_", "N_", "gettext", "ngettext", "npgettext", "pgettext", "page_language"}
-# The one module with texts in several languages: what the users receive.
-END_USER_TEXTS = "um/texts.py"
 LANGUAGES = {"en", "fr", "de", "es"}
-# The bridge set aside (src/ciscostm/bridge/, removed with its modules): its emails' texts.
-SET_ASIDE = {"bridge/mime.py"}
 
 
 def test_the_translation_layer_is_gone():
@@ -73,9 +66,8 @@ def text_tables(tree: ast.AST) -> list[int]:
             and len({k.value for k in node.keys if isinstance(k, ast.Constant)} & LANGUAGES) >= 2]
 
 
-def test_only_the_end_user_texts_come_in_other_languages():
-    found = [f"{name}:{line}" for path in SRC.rglob("*.py")
-             if (name := path.relative_to(SRC).as_posix()) not in {END_USER_TEXTS, *SET_ASIDE}
+def test_no_text_comes_in_other_languages():
+    found = [f"{path.relative_to(SRC).as_posix()}:{line}" for path in SRC.rglob("*.py")
              for line in text_tables(ast.parse(path.read_text(encoding="utf-8")))]
     assert found == []
     # The check sees a table of texts by language.

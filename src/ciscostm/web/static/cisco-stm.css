@@ -1,7 +1,7 @@
 /* Cisco STM config page: the look of CUCM 15's administration pages (theme "VtgBlaf").
 
-   Sizes and colours were measured on CUCM's own pages. The images, cucm/<file>, are
-   CUCM's: Cisco STM serves them from the publisher's public theme files (web/theme.py).
+   Sizes and colours were measured on CUCM's own pages. The images are CUCM's:
+   cisco-apps keeps them and Apache serves them, never Cisco STM (web/theme.py).
    Under each image the same colours are drawn in CSS, so the pages keep their look
    when CUCM cannot be reached. No script: the menus open with CSS only. */
 
@@ -205,7 +205,7 @@ button:active, .cuesbutton:active { background: #f5f5f5; border-color: #8d8d8d; 
 }
 
 .udm > li:hover > ul, .udm > li:has(:focus-visible) > ul { display: block; }
-/* A long list (up to 50 additional directories) scrolls inside its menu. */
+/* A long list scrolls inside its menu. */
 .udm ul { max-height: calc(100vh - 90px); overflow-y: auto; }
 
 .udm ul a {
@@ -491,16 +491,15 @@ table.form select { max-width: 100%; }
   .band-stripe-b { display: none; }
 }
 
-/* The lines a “Manual Entries” text must correct, under the text. */
+/* What a field must correct, under it. */
 ul.problems { margin: 2px 0; padding-left: 18px; color: #c00; }
 textarea { font-family: inherit; font-size: inherit; }
 ul.notes { margin: 2px 0; padding-left: 18px; }
 
 /* ----- settings pages ----- */
 
-/* A pasted certificate and its fingerprints: fixed-width, as CUCM's OS Administration shows them. */
+/* A secret of several lines: fixed-width. */
 textarea.pem { font-family: Consolas, monospace; font-size: 11px; max-width: 100%; }
-td.fingerprint { font-family: Consolas, monospace; font-size: 11px; word-break: break-all; }
 label.revert { margin-left: 6px; white-space: nowrap; }
 
 /* ----- the inactivity box (cisco-apps' ciscoapps/idle.html and idle.js) ----- */
@@ -614,47 +613,8 @@ body.help { margin: 0; background: #fff; }
   .help-topic { padding: 4px 10px 20px; }
 }
 
-/* ----- the site's root page (root.html), as CUCM's own https://<publisher>/ ----- */
+/* ----- the configuration pages (entry.html) ----- */
 
-/* CUCM's rules as its page has them (its #logo and #content are classes here). Measured at 1280px:
-   the logo 30px from the top, 10% of the width from the sides, 20px above the first box; each box
-   1px #d6d7d6, 30px under it, its header 33px high (18.6px #666 on #eee); the lines 17px.
-   CUCM's page is in quirks mode, this one in standards mode: for this markup both lay out the same
-   with the browser's own margins (body 8px; p and ul 1em, ul 40px on the left) and text, so only
-   what the rules above give every page is undone here (box-sizing, the body's margin, font and
-   colours, the links' colour). CUCM's page sets no font size: its text is the browser's default
-   size (medium, 16px unless the user changed it), and its boxes and headers are percentages of it;
-   "medium" here gives the same, whatever the html rule above says. */
-body.root, body.root * { box-sizing: content-box; }
-body.root {
-  margin: 8px;
-  background-attachment: fixed;
-  background-color: #ffffff;
-  background-repeat: no-repeat;
-  color: #316984;
-  font: medium arial, helvetica, sans-serif;
-}
-body.root a { color: #316984; text-decoration: none; }
-body.root a:hover { color: #316984; text-decoration: underline; }
-body.root .root-content { border: 1px solid #d6d7d6; font-size: 93.5%; margin: 0 10% 30px 10%; }
-body.root .root-content-header {
-  background-color: #eeeeee;
-  border-bottom: 1px solid #666666;
-  color: #666666;
-  font-size: 124.5%;
-  padding: 5px 15px 5px 15px;
-}
-body.root img { display: block; margin: 0 0 20px 0; }
-body.root .root-logo { margin: 30px 10% 0 10%; }
-/* The logo's own size (110x64), so that the page keeps its layout while CUCM's image is missing. */
-body.root .root-logo img { width: 110px; height: 64px; }
-body.root p { padding: 5px 15px 5px 15px; }
-body.root pre { padding: 5px 15px 5px 30px; }
-
-/* ----- the configuration and run pages (entry.html, run.html) ----- */
-
-span.fingerprint { font-family: Consolas, monospace; font-size: 11px; word-break: break-all; }
 label.check { display: inline-block; margin-right: 14px; white-space: nowrap; }
 label.check input { margin: 2px 3px 2px 0; vertical-align: middle; }
-table.run-events td:first-child, table.run-events td:nth-child(2) { white-space: nowrap; padding-right: 12px; }
 .tb-item:disabled, .formbutton:disabled { opacity: 0.5; cursor: default; }

@@ -1,6 +1,6 @@
 """The SIP trunks: their checks, their table, Asterisk's files (generator.py), “Apply Config” with its way back
 (asterisk.py, on an Asterisk of these tests), and their pages. A trunk's password is searched for in every response
-and every log record. tests/check-asterisk.sh checks the same files with the real Asterisk."""
+and every log record. deploy/check-asterisk.sh checks the same files with the real Asterisk."""
 
 from __future__ import annotations
 

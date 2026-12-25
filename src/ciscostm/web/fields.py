@@ -101,7 +101,8 @@ FIELDS: dict[str, Field] = {f.key: f for f in (
     Field("sip.rtp_last", "Last Media Port", "int", "To this one: 4 ports per call.",
           "A port number from 1024 to 65535.", required=True, size=6),
     Field("sip.emergency_numbers", "Emergency Numbers", "words",
-          "Always let through, whatever a trunk's limits, one per line.", "Numbers of 2 to 6 digits, one per line.", size=20),
+          "Your country's, one per line: always let through, whatever a trunk's limits.",
+          "Numbers of 2 to 6 digits, one per line.", size=20),
 )}
 assert set(FIELDS) == set(config_mod.PAGE_SETTINGS), "every page setting has a field"
 

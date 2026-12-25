@@ -437,7 +437,7 @@ def test_apache_needs_the_folders_of_cisco_apps_sites(tmp_path):
 
 
 @needs_bash
-def test_the_snippets_go_in_the_sites_cisco_apps_names_for_the_host_cisco_pdm_uses(tmp_path):
+def test_the_snippets_go_in_the_sites_cisco_apps_names_for_the_host_cisco_stm_uses(tmp_path):
     result = apache_run(tmp_path, host="directories.example.org", site="voice")
     assert result.returncode == 0, result.stderr
     assert "etc/apache2/voice.d/cisco-stm.conf: written" in said(result)
@@ -521,7 +521,7 @@ def directives(text: str) -> list[str]:
 
 
 @pytest.mark.parametrize("name", ["cisco-stm.conf", "cisco-stm-ssl.conf"])
-def test_each_snippet_first_unsets_cisco_pdms_https_marker(name):
+def test_each_snippet_first_unsets_cisco_stms_https_marker(name):
     """In the vhost context, at the very top (so "early" is allowed), before Apache's other rules: a
     client never says its request came over HTTPS. cisco-apps' sites no longer need to do it for Cisco STM."""
     text = (APACHE_DIR / name).read_text(encoding="utf-8")

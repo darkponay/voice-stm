@@ -138,7 +138,7 @@ def test_database_folder_that_cannot_be_created(tmp_path):
         Store(blocker / "cisco-stm.db")
 
 
-def test_the_database_is_readable_by_cisco_umb_only(tmp_path):
+def test_the_database_is_readable_by_cisco_stm_only(tmp_path):
     path = tmp_path / "cisco-stm.db"
     Store(path).close()
     os.chmod(path, 0o644)
