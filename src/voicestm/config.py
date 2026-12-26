@@ -1,12 +1,12 @@
 """Load and validate the configuration: the TOML file, and the settings set on the config page.
 
-The file holds only what Cisco STM needs before its database and pages exist (BOOTSTRAP: the
+The file holds only what STM needs before its database and pages exist (BOOTSTRAP: the
 database, where the service listens, the config page's own address); the installer writes
 it. Every other setting (PAGE_SETTINGS) is set on the config page only: it is kept in the
 database (store.settings), else it has its default. parse() takes those as `overrides` and
 validates everything the same way, and Config.origins says where each value comes from
 ("database" or "default"). The login, the administrators, CUCM's settings and the time zone are
-cisco-apps', the same for every application of the host: none of them is here. A page setting
+voice-apps', the same for every application of the host: none of them is here. A page setting
 written in the file is ignored and reported (Config.notes). Passwords and keys are never in the file
 (the config page keeps them in the database). Unknown or misspelled settings are errors, so a typo
 never falls back to a default silently.
@@ -24,26 +24,26 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from ciscostm.net import IPAddress, parse_ip
+from voicestm.net import IPAddress, parse_ip
 
-DEFAULT_PATH = Path("/etc/cisco-stm/config.toml")
+DEFAULT_PATH = Path("/etc/voice-stm/config.toml")
 
 SECTIONS = ("sip", "web", "database")
-SHARED = "set on Cisco Apps Administration, for every application of this server"
+SHARED = "set on Voice Apps Administration, for every application of this server"
 # Sections of older versions: accepted, ignored, and reported (Config.notes).
 OBSOLETE_SECTIONS: dict[str, str] = {
     "cucm": f"config.toml still has a [cucm] section: ignored, CUCM's settings are {SHARED}. Remove it from config.toml.",
 }
 
 # The settings the config page sets (kept in the database; never read from the file). The
-# others (BOOTSTRAP) stay in the file: Cisco STM needs them before its database and pages exist.
+# others (BOOTSTRAP) stay in the file: STM needs them before its database and pages exist.
 PAGE_SETTINGS = (
     "sip.gateway_ip", "sip.cucm_nodes", "sip.cucm_transport", "sip.cucm_format", "sip.cucm_port_first",
     "sip.cucm_port_count", "sip.external_address", "sip.local_networks", "sip.provider_port", "sip.provider_tls_port",
     "sip.rtp_first", "sip.rtp_last", "sip.emergency_numbers",
 )
 # Their section: read again from the database each time Asterisk's files are written (server.State.current), so that
-# "Apply Config" puts a change in service, without a restart of Cisco STM.
+# "Apply Config" puts a change in service, without a restart of STM.
 PAGE_SECTIONS = ("sip",)
 BOOTSTRAP = (
     "database.path", "web.listen_socket", "web.listen_host", "web.listen_port", "web.trusted_proxies",
@@ -223,7 +223,7 @@ def _web(web: _Section) -> WebConfig:
         raise ConfigError("web.listen_port must be at most 65535")
     socket_path = web.str("listen_socket", "")
     if socket_path and not socket_path.startswith("/"):
-        raise ConfigError("web.listen_socket must be an absolute path, e.g. /run/cisco-stm/http.sock")
+        raise ConfigError("web.listen_socket must be an absolute path, e.g. /run/voice-stm/http.sock")
     admin_url = web.str("admin_base_url", "").rstrip("/")
     if admin_url:
         _admin_url(admin_url)
@@ -300,7 +300,7 @@ def setting_menu(key: str) -> str:
 
 
 def default_path() -> Path:
-    return Path(os.environ.get("CISCO_STM_CONFIG", DEFAULT_PATH))
+    return Path(os.environ.get("VOICE_STM_CONFIG", DEFAULT_PATH))
 
 
 def load(path: str | Path | None = None, overrides: Mapping[str, Any] | None = None) -> Config:
@@ -374,7 +374,7 @@ def parse(data: dict[str, Any], path: Path, overrides: Mapping[str, Any] | None 
         path=path,
         sip=_sip(sip),
         web=_web(web),
-        database=DatabaseConfig(path=Path(database.str("path", "/var/lib/cisco-stm/cisco-stm.db"))),
+        database=DatabaseConfig(path=Path(database.str("path", "/var/lib/voice-stm/voice-stm.db"))),
         notes=(*(note for name, note in OBSOLETE_SECTIONS.items() if name in data), *ignored),
         origins=origins,
     )

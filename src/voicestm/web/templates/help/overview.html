@@ -1,17 +1,17 @@
-<h2>Cisco STM Administration Overview</h2>
-<p>Cisco STM (Cisco SIP Trunk Manager) registers SIP trunks to telephone providers. Cisco Unified Communications
-Manager cannot register a SIP trunk with a user name and a password, as many providers ask: Cisco STM does it, and hands
+<h2>STM Administration Overview</h2>
+<p>STM (SIP Trunk Manager) registers SIP trunks to telephone providers. Cisco Unified Communications
+Manager cannot register a SIP trunk with a user name and a password, as many providers ask: STM does it, and hands
 each provider to CUCM as a SIP trunk of its own.</p>
 
 <h3>How a call goes</h3>
 <ul>
   <li><b>Incoming</b>: the provider sends the call to this server, which recognizes the trunk, writes the numbers as CUCM
     expects them, and sends the call to the first CUCM node that answers.</li>
-  <li><b>Outgoing</b>: CUCM sends the call to this server, on the port of the trunk it chose. Cisco STM checks the number
+  <li><b>Outgoing</b>: CUCM sends the call to this server, on the port of the trunk it chose. STM checks the number
     (international calls, blocked prefixes, number of calls), writes it as the provider expects it, and sends the
     call.</li>
 </ul>
-<p>The calls go through Asterisk, a SIP server that Cisco STM installs and configures. Nothing is set in Asterisk itself.</p>
+<p>The calls go through Asterisk, a SIP server that STM installs and configures. Nothing is set in Asterisk itself.</p>
 
 <h3>To begin</h3>
 <ol>
@@ -37,7 +37,7 @@ each provider to CUCM as a SIP trunk of its own.</p>
 </ul>
 <p>Every administrator manages every trunk; each change is logged with the administrator's user ID. Who is an administrator
 is decided in CUCM, for all the applications of this server: see <a href="{{ apps_help }}/administrators">Administrators</a> in
-Cisco Apps' help. The time zone of the times shown is set on Cisco Apps Administration too.</p>
+Voice Apps' help. The time zone of the times shown is set on Voice Apps Administration too.</p>
 
 <h3>Related Topics</h3>
 <ul>

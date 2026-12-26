@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Build the Asterisk that Cisco STM runs, in a folder of its own (default: /opt/cisco-stm/asterisk).
+# Build the Asterisk that STM runs, in a folder of its own (default: /opt/voice-stm/asterisk).
 #
 #   bash deploy/build-asterisk.sh [PREFIX]
 #
 # Debian 13 has no asterisk package: this fetches one version's source from downloads.asterisk.org, checks
 # its SHA-256 against the one written here, and compiles only the modules a SIP trunk needs. It installs no
-# Debian package (cisco-apps installs the compiler and the libraries) and writes nothing outside PREFIX
+# Debian package (voice-apps installs the compiler and the libraries) and writes nothing outside PREFIX
 # and a temporary folder. One job at a time: it must work on a small host (about 512 MB of memory).
 
 set -euo pipefail
 
 VERSION=22.12.0
 SHA256=f8b2ba98aac6c4ff3376bc0a2868bea6ed577ca684efb7ec739ae6e8ce6e35e2
-PREFIX=${1:-/opt/cisco-stm/asterisk}
+PREFIX=${1:-/opt/voice-stm/asterisk}
 URL=https://downloads.asterisk.org/pub/telephony/asterisk/releases/asterisk-$VERSION.tar.gz
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -22,10 +22,10 @@ if [ -f "$PREFIX/VERSION" ] && [ "$(cat "$PREFIX/VERSION")" = "$VERSION" ]; then
     exit 0
 fi
 for tool in gcc g++ make patch bzip2 pkg-config curl; do
-    command -v "$tool" >/dev/null || die "$tool is missing (install or upgrade cisco-apps to level 5)"
+    command -v "$tool" >/dev/null || die "$tool is missing (install or upgrade voice-apps to level 5)"
 done
 
-BUILD=$(mktemp -d "${TMPDIR:-/var/tmp}/cisco-stm-asterisk.XXXXXX")
+BUILD=$(mktemp -d "${TMPDIR:-/var/tmp}/voice-stm-asterisk.XXXXXX")
 trap 'rm -rf "$BUILD"' EXIT
 cd "$BUILD"
 # The limits: a download that stalls ends here, with an error, instead of holding the installation for ever.

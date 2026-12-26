@@ -8,16 +8,16 @@ import threading
 import time
 from pathlib import Path
 
-from ciscostm.asterisk import Asterisk, AsteriskError
-from ciscostm.config import SipConfig
-from ciscostm.store import Store
-from ciscostm.trunks import Trunk, Trunks
+from voicestm.asterisk import Asterisk, AsteriskError
+from voicestm.config import SipConfig
+from voicestm.store import Store
+from voicestm.trunks import Trunk, Trunks
 
 prefix, folder = Path(sys.argv[1]), Path(sys.argv[2])
 (folder / "run").mkdir(parents=True)
-store = Store(folder / "cisco-stm.db")
+store = Store(folder / "voice-stm.db")
 trunks = Trunks(store)
-asterisk = Asterisk(folder / "cisco-stm.db", trunks, prefix=prefix, run=folder / "run")
+asterisk = Asterisk(folder / "voice-stm.db", trunks, prefix=prefix, run=folder / "run")
 sip = SipConfig(cucm_nodes=("127.0.0.11",), provider_port=15060, provider_tls_port=15061, cucm_port_first=15071,
                 cucm_port_count=3, rtp_first=20000, rtp_last=20099)
 cfg = type("Cfg", (), {"sip": sip})()

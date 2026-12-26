@@ -1,4 +1,4 @@
-"""The SIP trunks Cisco STM registers to providers, in its database: their checks (the words of their page),
+"""The SIP trunks STM registers to providers, in its database: their checks (the words of their page),
 their reads and writes, and the providers' starting values.
 
 A trunk's password is a secret of the store ("trunk.<id>.password"): it is never in the dataclass, only in what
@@ -15,8 +15,8 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, fields
 
-from ciscostm.config import FORMATS, SipConfig
-from ciscostm.store import Store, _now
+from voicestm.config import FORMATS, SipConfig
+from voicestm.store import Store, _now
 
 REGISTER, BY_IP = "register", "ip"
 AUTH_MODES = {REGISTER: "Registration (user name and password)", BY_IP: "IP address (no registration)"}

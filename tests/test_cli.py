@@ -1,5 +1,5 @@
-"""The command line: cisco-stm settings (every setting and where it comes from), cisco-stm check (the common login, the
-database and Asterisk), cisco-stm trunks and asterisk-config, and the service's start."""
+"""The command line: voice-stm settings (every setting and where it comes from), voice-stm check (the common login, the
+database and Asterisk), voice-stm trunks and asterisk-config, and the service's start."""
 
 import argparse
 import asyncio
@@ -12,15 +12,15 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from ciscoapps_client.testing import PUBLISHER, FakeCiscoApps
+from voiceapps_client.testing import PUBLISHER, FakeVoiceApps
 
-from ciscostm import cli, config
-from ciscostm import server as server_module
-from ciscostm.asterisk import Live
-from ciscostm.config import BOOTSTRAP, PAGE_SETTINGS, SipConfig
-from ciscostm.store import Store
-from ciscostm.trunks import Trunk, Trunks
-from ciscostm.web import settings
+from voicestm import cli, config
+from voicestm import server as server_module
+from voicestm.asterisk import Live
+from voicestm.config import BOOTSTRAP, PAGE_SETTINGS, SipConfig
+from voicestm.store import Store
+from voicestm.trunks import Trunk, Trunks
+from voicestm.web import settings
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
 URL = "https://svc.example.test/stm"
@@ -28,11 +28,11 @@ TRUNK_SECRET = "Trunk-Secret-4f9a!"
 
 
 class FakeContext(cli.Context):
-    """The commands' context, with a stand-in for cisco-apps (`fake`)."""
+    """The commands' context, with a stand-in for voice-apps (`fake`)."""
 
     def __init__(self, cfg, fake=None):
         super().__init__(cfg)
-        self.fake = fake or FakeCiscoApps("cisco-stm")
+        self.fake = fake or FakeVoiceApps("voice-stm")
         self._apps = self.fake.client()
 
 
@@ -55,7 +55,7 @@ def run(func, cfg, ctx, **kw):
 def config_file(tmp_path, extra=""):
     path = tmp_path / "config.toml"
     path.write_text(f"""[database]
-path = "{(tmp_path / 'cisco-stm.db').as_posix()}"
+path = "{(tmp_path / 'voice-stm.db').as_posix()}"
 [web]
 listen_socket = ""
 admin_base_url = "{URL}"
@@ -65,7 +65,7 @@ admin_base_url = "{URL}"
 
 @contextlib.contextmanager
 def db(tmp_path):
-    store = Store(tmp_path / "cisco-stm.db")
+    store = Store(tmp_path / "voice-stm.db")
     try:
         yield store
     finally:
@@ -89,18 +89,18 @@ def test_the_commands_are_the_ones_the_help_lists():
     parser = cli._parser()
     for name, func in (("settings", cli.cmd_settings), ("check", cli.cmd_check), ("trunks", cli.cmd_trunks),
                        ("asterisk-config", cli.cmd_asterisk_config)):
-        assert f"cisco-stm {name}" in cli.__doc__ and parser.parse_args([name]).func is func
-    for gone in ("setup-code", "admins"):  # the login, the setup and the administrators are cisco-apps'
+        assert f"voice-stm {name}" in cli.__doc__ and parser.parse_args([name]).func is func
+    for gone in ("setup-code", "admins"):  # the login, the setup and the administrators are voice-apps'
         assert gone not in cli.__doc__
         with pytest.raises(SystemExit):
             parser.parse_args([gone])
 
 
-# ----- cisco-stm settings ------------------------------------------------------------------
+# ----- voice-stm settings ------------------------------------------------------------------
 
 
 def setting_lines(out):
-    """cisco-stm settings: {key: its line}."""
+    """voice-stm settings: {key: its line}."""
     found = {}
     for line in out.splitlines():
         match = re.match(r"  ([a-z_]+\.[a-z_]+) ", line)
@@ -135,12 +135,12 @@ def test_settings_lists_every_setting_with_its_value_and_origin(tmp_path, capsys
     assert cli.SETTING_MENUS == ("System > SIP Settings",)
     assert out.index("  database.path") < out.index("\nSystem > SIP Settings\n") < out.index("  sip.gateway_ip")
     assert "WARNING: config.toml still sets sip.provider_port: ignored, it is set on the config page only" in out
-    assert "Origins: database = set on the config page; default = Cisco STM's own" in out
-    assert out.rstrip().endswith("the time zone: cisco-apps (Navigation > Cisco Apps Administration).")
+    assert "Origins: database = set on the config page; default = STM's own" in out
+    assert out.rstrip().endswith("the time zone: voice-apps (Navigation > Voice Apps Administration).")
 
 
 def test_the_commands_never_print_a_password(tmp_path, capsys, caplog, monkeypatch):
-    monkeypatch.setattr(cli, "CiscoApps", lambda key: FakeCiscoApps(key).client())
+    monkeypatch.setattr(cli, "VoiceApps", lambda key: FakeVoiceApps(key).client())
     path = config_file(tmp_path)
     with db(tmp_path) as store:
         add_trunk(store)
@@ -159,14 +159,14 @@ def test_settings_values_never_reach_the_terminal_as_control_characters(tmp_path
 
 
 def test_the_settings_are_grouped_as_the_config_pages_group_them():
-    """cisco-stm settings and the error texts name the page that sets each setting, as the config page has them
+    """voice-stm settings and the error texts name the page that sets each setting, as the config page has them
     (web/settings.py)."""
     for f in settings.FIELDS:
         assert cli.setting_menu(f.key) == f"System > {settings.TITLE}", f.key
     assert {cli.setting_menu(k) for k in PAGE_SETTINGS} == set(cli.SETTING_MENUS)
 
 
-# ----- cisco-stm check -----------------------------------------------------
+# ----- voice-stm check -----------------------------------------------------
 
 
 @pytest.fixture
@@ -179,23 +179,23 @@ def test_check_says_whether_the_common_login_answers(tmp_path, capsys, asterisk)
     ctx.fake.timezone = "Europe/Paris"
     assert run(cli.cmd_check, cfg, ctx) == 0
     out = capsys.readouterr().out
-    assert (f"Login          cisco-apps answers on /run/cisco-apps.d/cisco-stm/apps.sock: CUCM publisher {PUBLISHER}, "
+    assert (f"Login          voice-apps answers on /run/voice-apps.d/voice-stm/apps.sock: CUCM publisher {PUBLISHER}, "
             "time zone Europe/Paris\n") in out
     assert "Settings       0 set on the config page," in out and f"Database       {tmp_path / 'db'}: OK\n" in out
-    assert out.endswith('Asterisk       Asterisk 22.12.0: OK ("cisco-stm trunks" for the trunks)\n')
+    assert out.endswith('Asterisk       Asterisk 22.12.0: OK ("voice-stm trunks" for the trunks)\n')
 
     cfg, ctx = make(tmp_path)
-    ctx.fake.set_cucm(publisher="")  # cisco-apps' own setup is not done yet
+    ctx.fake.set_cucm(publisher="")  # voice-apps' own setup is not done yet
     assert run(cli.cmd_check, cfg, ctx) == 0
     assert "CUCM publisher not set up yet, time zone the server's" in capsys.readouterr().out
 
 
-def test_check_fails_when_cisco_apps_does_not_answer(tmp_path, capsys, asterisk):
+def test_check_fails_when_voice_apps_does_not_answer(tmp_path, capsys, asterisk):
     cfg, ctx = make(tmp_path)
     ctx.fake.down = True
     assert run(cli.cmd_check, cfg, ctx) == 1
     out = capsys.readouterr().out
-    assert "does not answer on /run/cisco-apps.d/cisco-stm/apps.sock: nobody can log in (systemctl status cisco-apps)" in out
+    assert "does not answer on /run/voice-apps.d/voice-stm/apps.sock: nobody can log in (systemctl status voice-apps)" in out
     assert "Database " in out and "Asterisk 22.12.0: OK" in out  # the rest is checked all the same
 
 
@@ -203,11 +203,11 @@ def test_check_fails_when_asterisk_does_not_answer(tmp_path, capsys):
     cfg, ctx = make(tmp_path)
     assert run(cli.cmd_check, cfg, ctx) == 1
     out = capsys.readouterr().out
-    assert "Login          cisco-apps answers" in out
-    assert out.endswith("(systemctl status cisco-stm-asterisk)\n")
+    assert "Login          voice-apps answers" in out
+    assert out.endswith("(systemctl status voice-stm-asterisk)\n")
 
 
-# ----- cisco-stm trunks and asterisk-config: without cisco-apps, as the calls -----------------
+# ----- voice-stm trunks and asterisk-config: without voice-apps, as the calls -----------------
 
 
 def test_trunks_gives_each_trunks_status_without_the_login(tmp_path, capsys, monkeypatch):
@@ -239,7 +239,7 @@ def test_asterisk_config_writes_the_first_files_only(tmp_path, capsys):
     assert {p.name: p.read_bytes() for p in etc.iterdir()} == before
 
 
-# ----- cisco-stm serve -----------------------------------------------------
+# ----- voice-stm serve -----------------------------------------------------
 
 
 def test_serve_builds_the_pages_and_says_what_the_file_still_sets(tmp_path, monkeypatch, caplog):
@@ -264,7 +264,7 @@ def test_serve_builds_the_pages_and_says_what_the_file_still_sets(tmp_path, monk
             assert cli.serve(cli.effective_config(path)) == 0
     finally:
         asyncio.run(built["state"].aclose())
-    assert built["state"].apps.key == "cisco-stm" and built["admin"].base == URL
+    assert built["state"].apps.key == "voice-stm" and built["admin"].base == URL
     assert "config.toml still has a [cucm] section: ignored" in caplog.text
 
 
@@ -279,5 +279,5 @@ def test_refuse_root_only_for_a_database_of_another_user(tmp_path, monkeypatch):
     real_stat = Path.stat
     monkeypatch.setattr(Path, "stat", lambda self, *a, **k: Stat() if self == owned else real_stat(self, *a, **k))
     with pytest.raises(config.ConfigError, match="not as root"):
-        cli.refuse_root(owned / "cisco-stm.db")
-    cli.refuse_root(tmp_path / "missing" / "cisco-stm.db")  # not there yet: nothing to spoil
+        cli.refuse_root(owned / "voice-stm.db")
+    cli.refuse_root(tmp_path / "missing" / "voice-stm.db")  # not there yet: nothing to spoil

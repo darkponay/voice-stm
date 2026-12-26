@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Calls through a real Asterisk with Cisco STM's files, on a private network (no root, nothing leaves the host).
-#   bash tests/call_lab.sh ROOT      ROOT: a Debian root folder with the build in /opt/cisco-stm/asterisk and the files
+# Calls through a real Asterisk with STM's files, on a private network (no root, nothing leaves the host).
+#   bash tests/call_lab.sh ROOT      ROOT: a Debian root folder with the build in /opt/voice-stm/asterisk and the files
 #                                    of "tests/make_check_config.py --calls" in /tmp/lab/etc
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -19,8 +19,8 @@ in_lab() { nsenter -t $PEER -n "$@"; }
 for n in 11 12 21 99; do in_lab ip addr add 10.9.0.$n/24 dev lab0; done
 in_lab ip link set lab0 up; in_lab ip link set lo up
 for d in proc dev; do mount --rbind /$d "$ROOT/$d"; done
-run() { env -i PATH=/usr/sbin:/usr/bin LANG=C.UTF-8 LD_LIBRARY_PATH=/opt/cisco-stm/asterisk/lib chroot "$ROOT" \
-        /opt/cisco-stm/asterisk/sbin/asterisk -C /tmp/lab/etc/asterisk.conf "$@"; }
+run() { env -i PATH=/usr/sbin:/usr/bin LANG=C.UTF-8 LD_LIBRARY_PATH=/opt/voice-stm/asterisk/lib chroot "$ROOT" \
+        /opt/voice-stm/asterisk/sbin/asterisk -C /tmp/lab/etc/asterisk.conf "$@"; }
 mkdir -p "$ROOT"/tmp/lab/{cache,agi,spool,log,run}; rm -f "$ROOT"/tmp/lab/log/*
 STATUS=0
 in_lab python3 "$HERE/call_lab.py" & LAB=$!

@@ -1,0 +1,2 @@
+# STM on this host (voice-apps' preset gives its name and its address). Written by STM's deploy/install.sh.
+shared_login = true

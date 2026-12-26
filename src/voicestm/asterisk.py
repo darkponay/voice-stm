@@ -1,8 +1,8 @@
-"""Asterisk, the SIP engine Cisco STM runs: its files, its commands and what it says of the trunks.
+"""Asterisk, the SIP engine STM runs: its files, its commands and what it says of the trunks.
 
-It is Cisco STM's own build (deploy/build-asterisk.sh), run by the unit cisco-stm-asterisk as the cisco-stm user,
-from files Cisco STM writes in its own folder. "Apply Config" writes them and loads them; if Asterisk does not take
-them, the previous ones come back. Cisco STM needs no right on the unit: to start Asterisk again, it asks Asterisk to
+It is STM's own build (deploy/build-asterisk.sh), run by the unit voice-stm-asterisk as the voice-stm user,
+from files STM writes in its own folder. "Apply Config" writes them and loads them; if Asterisk does not take
+them, the previous ones come back. STM needs no right on the unit: to start Asterisk again, it asks Asterisk to
 stop, and systemd starts it (Restart=always).
 """
 
@@ -18,15 +18,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ciscostm import generator
-from ciscostm.config import Config
-from ciscostm.trunks import Trunk, Trunks
+from voicestm import generator
+from voicestm.config import Config
+from voicestm.trunks import Trunk, Trunks
 
 log = logging.getLogger(__name__)
 
-PREFIX = Path("/opt/cisco-stm/asterisk")
-RUN = Path("/run/cisco-stm-asterisk")
-UNIT = "cisco-stm-asterisk"
+PREFIX = Path("/opt/voice-stm/asterisk")
+RUN = Path("/run/voice-stm-asterisk")
+UNIT = "voice-stm-asterisk"
 RELOAD = ("module reload res_pjsip.so", "module reload res_pjsip_endpoint_identifier_ip.so",
           "module reload res_pjsip_outbound_registration.so", "dialplan reload")
 START_SECONDS = 40.0  # Asterisk started again: systemd's pause, then its modules

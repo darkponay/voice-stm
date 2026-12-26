@@ -1,4 +1,4 @@
-"""Device > Trunk: the SIP trunks that Cisco STM registers to the providers and hands to CUCM.
+"""Device > Trunk: the SIP trunks that STM registers to the providers and hands to CUCM.
 
     GET  /ui/trunks                     Find and List Trunks, with the status of each one
     POST /ui/trunks/delete              its button Delete Selected: the question, then the deletion
@@ -25,18 +25,18 @@ import logging
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from ciscoapps_client import Session, forms, lists, texts
-from ciscoapps_client.forms import Cell, Fact, Field, Grid, Group, Row, Typed
-from ciscoapps_client.lists import Column, ListRow
-from ciscoapps_client.pages import SAVE, Button, add_new, delete, list_buttons
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
+from voiceapps_client import Session, forms, lists, texts
+from voiceapps_client.forms import Cell, Fact, Field, Grid, Group, Row, Typed
+from voiceapps_client.lists import Column, ListRow
+from voiceapps_client.pages import SAVE, Button, add_new, delete, list_buttons
 
-from ciscostm import generator
-from ciscostm.asterisk import AsteriskError
-from ciscostm.config import FORMATS
-from ciscostm.trunks import (
+from voicestm import generator
+from voicestm.asterisk import AsteriskError
+from voicestm.config import FORMATS
+from voicestm.trunks import (
     AUTH_MODES,
     CALLER_ID,
     CODECS,
@@ -59,7 +59,7 @@ BACK = [("trunks", "Back To Find/List")]
 DELETE = Button("Delete", "delete")  # of the two questions
 SETTLE_SECONDS = 5.0  # for the providers' answers, after Apply Config
 
-# What the pages say, besides CUCM's own sentences (ciscoapps_client.texts).
+# What the pages say, besides CUCM's own sentences (voiceapps_client.texts).
 TO_APPLY = "What is saved is not in service yet: click “Apply Config” when your changes are done."
 APPLY_SENT = "Apply Config request was sent successfully."
 APPLIED = "The configuration is in service."
@@ -75,11 +75,11 @@ PASSWORD_AGAIN = ("For another server or another user name, or to register again
 ACCOUNT = ("server", "port", "username", "auth_username", "domain", "outbound_proxy")  # where a password goes
 
 # The fields of a trunk, in groups: the page, the checks of what is typed and the online help are made from them. The rules
-# that need more than one line are check()'s (ciscostm/trunks.py).
+# that need more than one line are check()'s (voicestm/trunks.py).
 GROUPS = (
     ("Trunk Information", (
         Field("name", "Name", required=True, size=32, longest=50,
-              help="The name that Cisco STM gives to this trunk: letters, digits, spaces and . _ - ( ), 50 characters at most, "
+              help="The name that STM gives to this trunk: letters, digits, spaces and . _ - ( ), 50 characters at most, "
                    "the first one a letter or a digit."),
         Field("enabled", "Enabled", "bool", help="Without the check mark, the trunk stays here and is taken out of service."),
     )),
@@ -262,7 +262,7 @@ class TrunkPages:
             return ListRow([Cell(t.name, to=f"{PATH}/{t.id}"), PROVIDERS[t.provider].title, f"+{t.main_number}", t.cucm_port,
                             Cell(status, icon=icon), self._calls(t)], key=key_of(t))
 
-        return self.page("ciscoapps/findlist.html", session, title=LIST_TITLE, topic="trunks", listing=listing,
+        return self.page("voiceapps/findlist.html", session, title=LIST_TITLE, topic="trunks", listing=listing,
                          name="Trunks", object="Trunk", empty="No trunk yet.", rows=[row(t) for t in trunks],
                          selected=f"{PATH}/delete",
                          buttons=[*list_buttons(listing, add=f"{PATH}/new", select=True), apply_button()],
@@ -310,7 +310,7 @@ class TrunkPages:
         rows["Trunk Information"].insert(0, Fact("Provider", PROVIDERS[trunk.provider].title))
         common = {"title": TITLE, "topic": "trunks", "related": BACK, "messages": messages}
         if not trunk.id:
-            return self.page("ciscoapps/form.html", session, status, new=True, buttons=[SAVE], save=f"{PATH}/new",
+            return self.page("voiceapps/form.html", session, status, new=True, buttons=[SAVE], save=f"{PATH}/new",
                              hidden={"provider": trunk.provider}, groups=[Group(*group) for group in rows.items()], **common)
         rows["Trunk Information"].append(Fact("Modified", self._change(trunk.set_at, trunk.set_by)))
         path = f"{PATH}/{trunk.id}"
@@ -321,7 +321,7 @@ class TrunkPages:
             (Cell(what, more=menu) if i == 0 else "", field, value)
             for what, menu, values in generator.cucm_steps(self.state.current().sip, trunk)
             for i, (field, value) in enumerate(values)]))
-        return self.page("ciscoapps/form.html", session, status, notices=self._to_apply(), save=f"{path}/save",
+        return self.page("voiceapps/form.html", session, status, notices=self._to_apply(), save=f"{path}/save",
                          buttons=[SAVE, delete(f"{path}/delete"), Button("Copy", "copy", to=f"{path}/copy"),
                                   apply_button(trunk.id), add_new(f"{PATH}/new")],
                          digest=self._digest(trunk), groups=[live, *(Group(*group) for group in rows.items()), in_cucm], **common)
@@ -350,7 +350,7 @@ class TrunkPages:
         typed = forms.read([PROVIDER], request.query_params)
         if typed.values:
             return self._trunk_page(session, new_trunk(typed.values["provider"]))
-        return self.page("ciscoapps/form.html", session, title="Add a New Trunk", topic="trunks", related=BACK, new=True,
+        return self.page("voiceapps/form.html", session, title="Add a New Trunk", topic="trunks", related=BACK, new=True,
                          buttons=[Button("Next", "next", action="next")], save=f"{PATH}/new", method="get",
                          messages=[("error", why) for why in typed.errors.values()],
                          groups=[Group("Select the provider of the new trunk",

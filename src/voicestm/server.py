@@ -1,14 +1,14 @@
 """The running service: the trunks' status, and the pages over HTTP.
 
 Background jobs:
-- asterisk: what Asterisk says of the trunks (asterisk.py), every 15 seconds, whether cisco-apps answers or not. When
+- asterisk: what Asterisk says of the trunks (asterisk.py), every 15 seconds, whether voice-apps answers or not. When
             it keeps failing, it is logged when it starts failing, when the failure changes, and then once an hour
             (LOG_REPEAT_SECONDS), never at every try
-- settings: what cisco-apps shares with the applications of this host. The last ones are kept in the database, for a
-            start without cisco-apps. (The pages' time zone comes with each session.)
+- settings: what voice-apps shares with the applications of this host. The last ones are kept in the database, for a
+            start without voice-apps. (The pages' time zone comes with each session.)
 
 Everything the pages set is read again from the database each time it is used (State.current): nothing needs a restart.
-The calls go through Asterisk, a service of its own: they need neither this one nor cisco-apps.
+The calls go through Asterisk, a service of its own: they need neither this one nor voice-apps.
 """
 
 from __future__ import annotations
@@ -20,41 +20,41 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from ciscoapps_client import CiscoApps, Settings
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+from voiceapps_client import Settings, VoiceApps
 
-from ciscostm.asterisk import Asterisk
-from ciscostm.config import PAGE_SECTIONS, Config, ConfigError
-from ciscostm.config import parse as parse_settings
-from ciscostm.store import Store, StoreError
-from ciscostm.trunks import Trunks
+from voicestm.asterisk import Asterisk
+from voicestm.config import PAGE_SECTIONS, Config, ConfigError
+from voicestm.config import parse as parse_settings
+from voicestm.store import Store, StoreError
+from voicestm.trunks import Trunks
 
 if TYPE_CHECKING:
-    from ciscostm.web.views import AdminViews
+    from voicestm.web.views import AdminViews
 
 log = logging.getLogger(__name__)
 
-APP = "cisco-stm"  # its name for cisco-apps: its product file, system user and service
+APP = "voice-stm"  # its name for voice-apps: its product file, system user and service
 ASTERISK_SECONDS = 15  # between two readings of the trunks' status
 LOG_REPEAT_SECONDS = 3600  # a job failing the same way all along: logged again this often
 
 
 def kept_settings(store: Store) -> Settings:
-    """What cisco-apps last gave; before its first answer, or not readable any more: nothing."""
+    """What voice-apps last gave; before its first answer, or not readable any more: nothing."""
     text = store.shared_settings()
     try:
         return Settings.load(text) if text else Settings()
     except (ValueError, TypeError, AttributeError) as exc:
-        log.warning("cisco-apps' settings kept in the database are not readable (%s): asked again", exc)
+        log.warning("voice-apps' settings kept in the database are not readable (%s): asked again", exc)
         return Settings()
 
 
 class State:
-    def __init__(self, cfg: Config, *, store: Store, apps: CiscoApps, asterisk: Asterisk | None = None) -> None:
+    def __init__(self, cfg: Config, *, store: Store, apps: VoiceApps, asterisk: Asterisk | None = None) -> None:
         self.cfg = cfg  # the bootstrap file's settings; the pages' ones as they were at the start: see current()
         self.store = store
         self.apps = apps
@@ -74,10 +74,10 @@ class State:
         return replace(self.cfg, **{name: getattr(fresh, name) for name in PAGE_SECTIONS})
 
     async def take_settings(self, settings: Settings) -> None:
-        """cisco-apps' settings, at the start and each time they change."""
+        """voice-apps' settings, at the start and each time they change."""
         self.shared = settings
         await asyncio.to_thread(self.store.keep_shared_settings, settings.dump())
-        log.info("cisco-apps' settings: time zone %s", settings.timezone or "the server's")
+        log.info("voice-apps' settings: time zone %s", settings.timezone or "the server's")
 
     # ----- the trunks -----------------------------------------------------
 
@@ -130,12 +130,12 @@ class State:
         await asyncio.to_thread(self.store.close)
 
     def health(self) -> dict[str, object]:
-        """Ready: the pages can be opened, and Asterisk answers. The calls go on without cisco-apps."""
+        """Ready: the pages can be opened, and Asterisk answers. The calls go on without voice-apps."""
         now = time.time()
         answering = self.apps.answering
         return {
             "ready": answering is True and not self.asterisk.live.problem,
-            "login (cisco-apps)": "not asked yet" if answering is None else "answers" if answering else "does not answer",
+            "login (voice-apps)": "not asked yet" if answering is None else "answers" if answering else "does not answer",
             "asterisk": self.asterisk.live.problem or ("running" if self.asterisk.live.at else "not read yet"),
             "jobs (seconds ago)": {
                 name: {k: (round(now - v) if k.endswith("_at") else v) for k, v in info.items()}
@@ -168,6 +168,6 @@ def create_app(state: State, *, run_jobs: bool = True, admin: AdminViews | None 
     errors = {HTTPException: admin.http_error, Exception: admin.server_error} if admin is not None else None
     app = Starlette(routes=[*admin_routes, Route("/health", health)], lifespan=lifespan, exception_handlers=errors)
     # No "add/remove the trailing slash" redirects: behind Apache they would point
-    # browsers to the backend's own address (http://cisco-stm/..., Apache's name for it).
+    # browsers to the backend's own address (http://voice-stm/..., Apache's name for it).
     app.router.redirect_slashes = False
     return app

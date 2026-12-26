@@ -8,17 +8,17 @@ import sqlite3
 from types import SimpleNamespace
 
 import pytest
-from ciscoapps_client import texts
-from ciscoapps_client.reading import read
-from ciscoapps_client.testing import FakeCiscoApps
+from voiceapps_client import texts
+from voiceapps_client.reading import read
+from voiceapps_client.testing import FakeVoiceApps
 
-from ciscostm import cli
-from ciscostm.config import PAGE_SETTINGS
-from ciscostm.server import State, create_app
-from ciscostm.store import Store
-from ciscostm.web import settings
-from ciscostm.web.views import AdminViews
 from tests.test_web import BASE, LOGIN, ORIGIN, browser, login, press, show
+from voicestm import cli
+from voicestm.config import PAGE_SETTINGS
+from voicestm.server import State, create_app
+from voicestm.store import Store
+from voicestm.web import settings
+from voicestm.web.views import AdminViews
 
 SET = {"sip.provider_port": 5160}  # set some time ago; the other settings have their default
 SET_BY = "jdoe"
@@ -30,21 +30,21 @@ def config_file(tmp_path):
     path.write_text(f"""
 [web]
 admin_base_url = "{BASE}"
-listen_socket = "/run/cisco-stm/http.sock"
+listen_socket = "/run/voice-stm/http.sock"
 [database]
-path = "{(tmp_path / 'cisco-stm.db').as_posix()}"
+path = "{(tmp_path / 'voice-stm.db').as_posix()}"
 """, encoding="utf-8")
     return path
 
 
 @pytest.fixture
 def site(tmp_path, caplog):
-    """Cisco STM, and bjones logged in."""
+    """STM, and bjones logged in."""
     caplog.set_level(logging.DEBUG)
     path = config_file(tmp_path)
-    store = Store(tmp_path / "cisco-stm.db")
+    store = Store(tmp_path / "voice-stm.db")
     store.set_settings(SET, by=SET_BY)
-    fake = FakeCiscoApps("cisco-stm")
+    fake = FakeVoiceApps("voice-stm")
     state = State(cli.effective_config(path), store=store, apps=fake.client())
     admin = AdminViews(state)
     client = browser(create_app(state, run_jobs=False, admin=admin), fake)
@@ -65,8 +65,8 @@ def test_every_setting_is_on_the_page():
     assert sorted(f.key for f in settings.FIELDS) == sorted(PAGE_SETTINGS)
 
 
-def test_what_cisco_apps_sets_has_no_page_here(site):
-    """CUCM, the administrators, the time zone: on Cisco Apps Administration."""
+def test_what_voice_apps_sets_has_no_page_here(site):
+    """CUCM, the administrators, the time zone: on Voice Apps Administration."""
     for path in ("/ui/settings/cucm", "/ui/settings/access", "/ui/admins", "/ui/setup"):
         assert site.client.get(path).status_code == 404, path
 

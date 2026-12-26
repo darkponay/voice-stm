@@ -11,15 +11,15 @@ import threading
 import time
 
 import pytest
-from ciscoapps_client import texts
+from voiceapps_client import texts
 
-from ciscostm import generator
-from ciscostm.asterisk import Asterisk, AsteriskError, Cli, Live, parse_contacts, parse_groups, parse_registrations
-from ciscostm.config import SipConfig
-from ciscostm.store import Store
-from ciscostm.trunks import BY_IP, Trunk, TrunkError, Trunks, check, new_trunk
-from ciscostm.web import trunks as pages
 from tests.test_web import BASE, ORIGIN, add_trunk, csrf_of, login, press, session_of, show, web  # noqa: F401 (the fixture)
+from voicestm import generator
+from voicestm.asterisk import Asterisk, AsteriskError, Cli, Live, parse_contacts, parse_groups, parse_registrations
+from voicestm.config import SipConfig
+from voicestm.store import Store
+from voicestm.trunks import BY_IP, Trunk, TrunkError, Trunks, check, new_trunk
+from voicestm.web import trunks as pages
 
 SECRET = "Pr0vider;pass"
 SIP = SipConfig(gateway_ip="192.0.2.10", cucm_nodes=("192.0.2.11", "192.0.2.12"))
@@ -67,7 +67,7 @@ def test_what_would_break_a_file_or_a_call_is_refused(field, value):
 
 @pytest.fixture
 def store(tmp_path):
-    s = Store(tmp_path / "cisco-stm.db")
+    s = Store(tmp_path / "voice-stm.db")
     yield s
     s.close()
 
@@ -199,7 +199,7 @@ class FakeCli:
 @pytest.fixture
 def lab(store, tmp_path):
     cli = FakeCli()
-    cli.asterisk = Asterisk(tmp_path / "cisco-stm.db", Trunks(store), cli, run=tmp_path / "run", start_seconds=0, load_seconds=0)
+    cli.asterisk = Asterisk(tmp_path / "voice-stm.db", Trunks(store), cli, run=tmp_path / "run", start_seconds=0, load_seconds=0)
     return cli.asterisk
 
 
@@ -235,7 +235,7 @@ def test_the_old_asterisk_still_answering_is_not_taken_for_the_new_one(lab):
 
 def test_an_asterisk_still_starting_is_not_ready(monkeypatch, tmp_path):
     answer = type("Done", (), {"returncode": 0, "stdout": "No such command 'core show version' (type ...)"})()
-    monkeypatch.setattr("ciscostm.asterisk.subprocess.run", lambda *a, **k: answer)
+    monkeypatch.setattr("voicestm.asterisk.subprocess.run", lambda *a, **k: answer)
     with pytest.raises(AsteriskError, match="is starting"):
         Cli(tmp_path).run("core show version")
 
@@ -309,7 +309,7 @@ def site(web, monkeypatch, caplog):  # noqa: F811
     state.asterisk.cli.asterisk = state.asterisk
     state.asterisk.start_seconds = state.asterisk.load_seconds = 0
     state.asterisk.run = state.asterisk.state / "run"
-    monkeypatch.setattr("ciscostm.web.trunks.SETTLE_SECONDS", 0)
+    monkeypatch.setattr("voicestm.web.trunks.SETTLE_SECONDS", 0)
     state.asterisk.prepare(state.current())
     seen, real = [], client.request
 
@@ -583,7 +583,7 @@ def test_a_restart_of_asterisk_is_asked_first(site):
 def test_the_result_of_a_slow_apply_config_shows_on_a_later_page(site, monkeypatch):
     client, state = site
     add(client)
-    monkeypatch.setattr("ciscoapps_client.pages.WAIT_SECONDS", 0.1)
+    monkeypatch.setattr("voiceapps_client.pages.WAIT_SECONDS", 0.1)
     gate, real = threading.Event(), state.asterisk.apply
     monkeypatch.setattr(state.asterisk, "apply", lambda cfg: gate.wait(20) and real(cfg))
     with client:  # one event loop, as the service's: the work outlives its page

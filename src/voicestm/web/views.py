@@ -4,7 +4,7 @@
     System > SIP Settings   web/settings.py
     Device > Trunk          web/trunks.py
 
-Two classes of Cisco Apps' library do what is the same in every application. CommonPages: the login, Logout, the inactivity
+Two classes of Voice Apps' library do what is the same in every application. CommonPages: the login, Logout, the inactivity
 box, the security headers. PageKit: how a page looks and works, as CUCM's. The files of this folder give the data: no HTML,
 except the topics of the online help (templates/help/).
 
@@ -20,35 +20,35 @@ import socket
 from typing import TYPE_CHECKING, Any
 
 import jinja2
-from ciscoapps_client import Session
-from ciscoapps_client.onlinehelp import Help, Section, Topic
-from ciscoapps_client.pages import Entry, Menu, PageKit
-from ciscoapps_client.web import CommonPages
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
+from voiceapps_client import Session
+from voiceapps_client.onlinehelp import Help, Section, Topic
+from voiceapps_client.pages import Entry, Menu, PageKit
+from voiceapps_client.web import CommonPages
 
-import ciscostm
-from ciscostm.net import parse_ip
-from ciscostm.trunks import PROVIDERS, Trunks
-from ciscostm.web import settings, trunks
-from ciscostm.web.settings import SettingsPages
-from ciscostm.web.trunks import TrunkPages
+import voicestm
+from voicestm.net import parse_ip
+from voicestm.trunks import PROVIDERS, Trunks
+from voicestm.web import settings, trunks
+from voicestm.web.settings import SettingsPages
+from voicestm.web.trunks import TrunkPages
 
 if TYPE_CHECKING:
-    from ciscostm.server import State
+    from voicestm.server import State
 
-NAME = "Cisco SIP Trunk Manager"
-NOTICE = "Cisco STM registers SIP trunks to telephone providers and connects them to CUCM."  # the login page's too
-HTTPS_HEADER = "x-cisco-stm-https"  # set by deploy/apache/cisco-stm-ssl.conf, and only there
+NAME = "SIP Trunk Manager"
+NOTICE = "STM registers SIP trunks to telephone providers and connects them to CUCM."  # the login page's too
+HTTPS_HEADER = "x-voice-stm-https"  # set by deploy/apache/voice-stm-ssl.conf, and only there
 
 
 def version() -> str:
     """The version that is installed, else the one of the code."""
     try:
-        return importlib.metadata.version("cisco-stm")
+        return importlib.metadata.version("voice-stm")
     except importlib.metadata.PackageNotFoundError:
-        return ciscostm.__version__
+        return voicestm.__version__
 
 
 def system() -> str:
@@ -60,10 +60,10 @@ def system() -> str:
 
 
 class AdminViews(SettingsPages, TrunkPages, PageKit, CommonPages):
-    help = Help("Cisco STM Administration Online Help", (  # each topic is a template: templates/help/<id>.html
+    help = Help("STM Administration Online Help", (  # each topic is a template: templates/help/<id>.html
         Section("About this Guide", (Topic("about-guide", "About this Guide"),)),
-        Section("Cisco STM Administration Overview", (
-            Topic("overview", "Cisco STM Administration Overview"),
+        Section("STM Administration Overview", (
+            Topic("overview", "STM Administration Overview"),
             Topic("login", "Login and Sessions"),
             Topic("about", "About Page"),
         )),
@@ -76,7 +76,7 @@ class AdminViews(SettingsPages, TrunkPages, PageKit, CommonPages):
         self.state = state
         self.trunks = Trunks(state.store)
         self.set_up_common(state.apps, state.cfg.web.admin_base_url, name=NAME)
-        self.set_up_pages(jinja2.PackageLoader("ciscostm.web"))
+        self.set_up_pages(jinja2.PackageLoader("voicestm.web"))
 
     def routes(self) -> list[Route]:
         return [*self.common_routes(), *self.page_routes(), Route("/ui/about", self.about),
@@ -115,7 +115,7 @@ class AdminViews(SettingsPages, TrunkPages, PageKit, CommonPages):
         session, refused = await self._guard(request, post=False)
         if refused is not None:
             return refused
-        return self.page("ciscoapps/about.html", session, topic="about", about=[NOTICE], short_name="Cisco STM", facts=[
+        return self.page("voiceapps/about.html", session, topic="about", about=[NOTICE], short_name="STM", facts=[
             f"System version: {version()}",
             f"Installation: {system()}, Python {platform.python_version()}, server {socket.gethostname()}",
             f"Trunks: {self._trunk_summary()}",

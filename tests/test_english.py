@@ -10,7 +10,7 @@ from pathlib import Path
 import jinja2
 from jinja2 import nodes
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "ciscostm"
+SRC = Path(__file__).resolve().parents[1] / "src" / "voicestm"
 TEMPLATES = SRC / "web" / "templates"
 # What the translation layer marked texts with, in the code and the templates.
 MARKERS = {"_", "N_", "gettext", "ngettext", "npgettext", "pgettext", "page_language"}
@@ -18,8 +18,8 @@ LANGUAGES = {"en", "fr", "de", "es"}
 
 
 def test_the_translation_layer_is_gone():
-    assert importlib.util.find_spec("ciscostm.locale") is None  # the catalogs
-    assert importlib.util.find_spec("ciscostm.i18n") is None
+    assert importlib.util.find_spec("voicestm.locale") is None  # the catalogs
+    assert importlib.util.find_spec("voicestm.i18n") is None
     assert not (SRC / "locale").exists() and not (SRC / "i18n.py").exists()
 
 

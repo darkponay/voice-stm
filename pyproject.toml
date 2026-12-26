@@ -3,13 +3,13 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cisco-stm"
+name = "voice-stm"
 version = "0.3.0"
-description = "Cisco SIP Trunk Manager: registers providers' SIP trunks for Cisco Unified Communications Manager"
+description = "SIP Trunk Manager: registers providers' SIP trunks for Cisco Unified Communications Manager"
 readme = "README.md"
 requires-python = ">=3.11"
-# And cisco-apps' library, ciscoapps_client, not listed here: it is on no package index, so that pip must never
-# look for it there. deploy/install.sh installs it from the host's cisco-apps, a test environment from its clone.
+# And voice-apps' library, voiceapps_client, not listed here: it is on no package index, so that pip must never
+# look for it there. deploy/install.sh installs it from the host's voice-apps, a test environment from its clone.
 dependencies = [
     "httpx>=0.28,<1",
     "starlette>=1.10,<2",
@@ -22,13 +22,13 @@ dependencies = [
 test = ["pytest>=8"]
 
 [project.scripts]
-cisco-stm = "ciscostm.cli:main"
+voice-stm = "voicestm.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"ciscostm.web" = ["templates/help/*.html"]
+"voicestm.web" = ["templates/help/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

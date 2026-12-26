@@ -28,7 +28,7 @@ it. The other values come from the provider's documentation or its control panel
   <dd>{{ provider.note }}</dd>
   {%- endfor %}
 </dl>
-{%- import "ciscoapps/fields.html" as kit with context %}
+{%- import "voiceapps/fields.html" as kit with context %}
 {%- for legend, fields in trunk %}
 
 <h3>{{ legend }}</h3>
@@ -37,7 +37,7 @@ it. The other values come from the provider's documentation or its control panel
 
 <h3>To Set in Cisco Unified CM Administration</h3>
 <p>Once the trunk is saved, its page lists the SIP Trunk Security Profile, the SIP Profile, the SIP Trunk and the Route Pattern
-to add in CUCM, with their values. Cisco STM changes nothing in CUCM.</p>
+to add in CUCM, with their values. STM changes nothing in CUCM.</p>
 
 <h3>Buttons</h3>
 <dl>
@@ -57,5 +57,5 @@ to add in CUCM, with their values. Cisco STM changes nothing in CUCM.</p>
 <ul>
   <li><a href="{{ help_url }}/sip-settings">SIP Settings</a></li>
   <li><a href="{{ help_url }}/troubleshooting">Troubleshooting</a></li>
-  <li><a href="{{ help_url }}/overview">Cisco STM Administration Overview</a></li>
+  <li><a href="{{ help_url }}/overview">STM Administration Overview</a></li>
 </ul>

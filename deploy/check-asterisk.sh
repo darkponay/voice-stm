@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start a real Asterisk on configuration files Cisco STM generated, and check that it loads all of them.
+# Start a real Asterisk on configuration files STM generated, and check that it loads all of them.
 #
 #   bash deploy/check-asterisk.sh PREFIX FOLDER
 #

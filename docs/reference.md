@@ -1,12 +1,12 @@
-# Reference of Cisco STM
+# Reference of STM
 
-Where everything is, and how Cisco STM behaves exactly. To do something: [Use](use.md). When something is wrong:
+Where everything is, and how STM behaves exactly. To do something: [Use](use.md). When something is wrong:
 [Troubleshoot](troubleshoot.md).
 
 ## Settings
 
 They are set on **System > SIP Settings**, and kept in the database. The page shows each default beside its field, as
-the **Suggested Value**. `cisco-stm settings` lists them all, and says where each value comes from: "database" (set on
+the **Suggested Value**. `voice-stm settings` lists them all, and says where each value comes from: "database" (set on
 this page) or "default".
 
 | Field | Setting | Default | Values |
@@ -35,37 +35,37 @@ this page) or "default".
 - **Set to Default** puts every suggested value on the page. This Server's Address, CUCM Nodes and Public Address have
   none: they stay as they are. Nothing is saved before **Save**.
 - A value equal to its default is not kept in the database: if a later version has a better default, you get it.
-- The connection to CUCM, the administrators and the time zone are Cisco Apps', the same for every application
-  (**Navigation > Cisco Apps Administration**). Cisco STM keeps the last ones it was given, without any password, to
-  start when Cisco Apps does not answer.
+- The connection to CUCM, the administrators and the time zone are Voice Apps', the same for every application
+  (**Navigation > Voice Apps Administration**). STM keeps the last ones it was given, without any password, to start
+  when Voice Apps does not answer.
 
 ## Configuration file
 
-`/etc/cisco-stm/config.toml` holds only what Cisco STM needs before its database and its pages exist. The installer
-writes it once, from `config.example.toml`, and never changes it afterwards. No password is in it. After a change by
-hand: `systemctl restart cisco-stm`.
+`/etc/voice-stm/config.toml` holds only what STM needs before its database and its pages exist. The installer writes it
+once, from `config.example.toml`, and never changes it afterwards. No password is in it. After a change by hand:
+`systemctl restart voice-stm`.
 
 | Setting | As installed | What it is |
 |---|---|---|
-| `database.path` | `/var/lib/cisco-stm/cisco-stm.db` | the database, an absolute path. Asterisk's files are next to it, in `asterisk/` |
-| `web.listen_socket` | `/run/cisco-stm/http.sock` | the Unix socket where Apache reaches the service |
+| `database.path` | `/var/lib/voice-stm/voice-stm.db` | the database, an absolute path. Asterisk's files are next to it, in `asterisk/` |
+| `web.listen_socket` | `/run/voice-stm/http.sock` | the Unix socket where Apache reaches the service |
 | `web.listen_host` | `127.0.0.1` | the TCP address, used only when `web.listen_socket` is empty |
 | `web.listen_port` | `8088` | the TCP port, in the same case |
 | `web.trusted_proxies` | `127.0.0.1`, `::1` | over TCP only: the addresses Apache connects from. The pages refuse any other address |
 | `web.admin_base_url` | `https://svc.example.net/stm` | the address of the pages, with the name of your server. The origin of every form is checked against it. Empty: no pages |
 
-- An unknown or misspelled setting is an error, never ignored: the service does not start, and `cisco-stm check` says
+- An unknown or misspelled setting is an error, never ignored: the service does not start, and `voice-stm check` says
   why.
-- A setting of the pages, or of Cisco Apps, written in this file is ignored: `cisco-stm check` and `cisco-stm settings`
+- A setting of the pages, or of Voice Apps, written in this file is ignored: `voice-stm check` and `voice-stm settings`
   name it.
-- **Another name for the server**: only when Cisco Apps was installed again under this name (`cisco-apps-update --host`
-  prints it). Change it in `web.admin_base_url`, then install Cisco STM again, with the same link: its Apache files are
+- **Another name for the server**: only when Voice Apps was installed again under this name (`voice-apps-update --host`
+  prints it). Change it in `web.admin_base_url`, then install STM again, with the same link: its Apache files are
   written for this name. Only the name may change: Apache serves the pages at `/stm/`.
-- **Leave the database in `/var/lib/cisco-stm`**: the two systemd units can write nowhere else, and Asterisk's reads its
+- **Leave the database in `/var/lib/voice-stm`**: the two systemd units can write nowhere else, and Asterisk's reads its
   files there.
-- **Leave `web.listen_socket` as it is**: Cisco STM's two Apache files name this socket, and each upgrade writes these
-  files again.
-- `CISCO_STM_CONFIG` in the environment, or `-c FILE`, names another file for a command.
+- **Leave `web.listen_socket` as it is**: STM's two Apache files name this socket, and each upgrade writes these files
+  again.
+- `VOICE_STM_CONFIG` in the environment, or `-c FILE`, names another file for a command.
 
 ## The fields of a trunk
 
@@ -144,34 +144,34 @@ call through this server.
 
 **Registrations.** They are asked again after 1 minute when the provider does not answer, after 5 minutes when it
 refuses, and after 10 minutes when it answers "forbidden". The provider's server is tested every minute, and each CUCM
-node every 30 seconds (SIP OPTIONS). Cisco STM reads all this from Asterisk every 15 seconds.
+node every 30 seconds (SIP OPTIONS). STM reads all this from Asterisk every 15 seconds.
 
 ## Files and folders
 
 | Path | What it is |
 |---|---|
-| `/opt/cisco-stm/src` | the code, owned by root |
-| `/opt/cisco-stm/venv` | its Python environment |
-| `/usr/local/bin/cisco-stm` | the command, a link into this environment |
-| `/etc/cisco-stm/config.toml` | the [configuration file](#configuration-file): root writes it, the group `cisco-stm` reads it (mode 640) |
-| `/var/lib/cisco-stm/` | the folder of the database, for the user `cisco-stm` only (mode 700) |
-| `/var/lib/cisco-stm/cisco-stm.db`, `-wal`, `-shm` | the database: the settings, the trunks and their passwords (mode 600) |
-| `/var/lib/cisco-stm/asterisk/etc` | Asterisk's configuration files, written by **Apply Config**. They hold the passwords too. Changes made by hand are lost |
-| `/opt/cisco-stm/asterisk` | Asterisk, compiled by the installer; its version is in the file `VERSION` |
-| `/run/cisco-stm-asterisk/` | Asterisk's control socket |
-| `/run/cisco-stm/http.sock` | the socket where Apache reaches the service |
-| `/run/cisco-apps.d/cisco-stm/apps.sock` | the socket where Cisco STM asks Cisco Apps who is logged in |
-| `/etc/systemd/system/cisco-stm.service`, `cisco-stm-asterisk.service` | the two services. `.service.old`: the ones they replaced |
-| `/etc/cisco-apps.d/cisco-stm.toml` | the product file: Cisco Apps reads it for the login and the **Navigation** menu |
-| `/etc/apache2/svc.d/cisco-stm.conf` | Apache, port 80: sends `/stm/` to HTTPS |
-| `/etc/apache2/svc-ssl.d/cisco-stm-ssl.conf` | Apache, port 443: the pages |
-| `/var/backups/cisco-apps/cisco-stm/` | Cisco Apps' copy of the previous version and of its database |
+| `/opt/voice-stm/src` | the code, owned by root |
+| `/opt/voice-stm/venv` | its Python environment |
+| `/usr/local/bin/voice-stm` | the command, a link into this environment |
+| `/etc/voice-stm/config.toml` | the [configuration file](#configuration-file): root writes it, the group `voice-stm` reads it (mode 640) |
+| `/var/lib/voice-stm/` | the folder of the database, for the user `voice-stm` only (mode 700) |
+| `/var/lib/voice-stm/voice-stm.db`, `-wal`, `-shm` | the database: the settings, the trunks and their passwords (mode 600) |
+| `/var/lib/voice-stm/asterisk/etc` | Asterisk's configuration files, written by **Apply Config**. They hold the passwords too. Changes made by hand are lost |
+| `/opt/voice-stm/asterisk` | Asterisk, compiled by the installer; its version is in the file `VERSION` |
+| `/run/voice-stm-asterisk/` | Asterisk's control socket |
+| `/run/voice-stm/http.sock` | the socket where Apache reaches the service |
+| `/run/voice-apps.d/voice-stm/apps.sock` | the socket where STM asks Voice Apps who is logged in |
+| `/etc/systemd/system/voice-stm.service`, `voice-stm-asterisk.service` | the two services. `.service.old`: the ones they replaced |
+| `/etc/voice-apps.d/voice-stm.toml` | the product file: Voice Apps reads it for the login and the **Navigation** menu |
+| `/etc/apache2/svc.d/voice-stm.conf` | Apache, port 80: sends `/stm/` to HTTPS |
+| `/etc/apache2/svc-ssl.d/voice-stm-ssl.conf` | Apache, port 443: the pages |
+| `/var/backups/voice-apps/voice-stm/` | Voice Apps' copy of the previous version and of its database |
 
-`svc` is the first part of the server's name: `cisco-apps-update --site` prints it. A file of Apache or a product file
+`svc` is the first part of the server's name: `voice-apps-update --site` prints it. A file of Apache or a product file
 that the installer replaced is kept next to it, as `.bak`.
 
-**To copy the database yourself**, as root: `systemctl stop cisco-stm` (the calls go on),
-`cp -a /var/lib/cisco-stm /root/cisco-stm.saved`, then `systemctl start cisco-stm`. Keep the copy as private as the
+**To copy the database yourself**, as root: `systemctl stop voice-stm` (the calls go on),
+`cp -a /var/lib/voice-stm /root/voice-stm.saved`, then `systemctl start voice-stm`. Keep the copy as private as the
 original.
 
 ## Network
@@ -194,42 +194,41 @@ ports to the whole Internet**: strangers try every open SIP port to make calls o
 
 | Unit | What it does | When it stops |
 |---|---|---|
-| `cisco-stm` | the pages, and the reading of the trunks' status | the pages do not answer; the calls go on |
-| `cisco-stm-asterisk` | Asterisk: the registrations and the calls | the calls are cut, and no call passes |
+| `voice-stm` | the pages, and the reading of the trunks' status | the pages do not answer; the calls go on |
+| `voice-stm-asterisk` | Asterisk: the registrations and the calls | the calls are cut, and no call passes |
 
-- Both run as the system user `cisco-stm`. systemd starts them with the server, and again when they fail: `cisco-stm`
-  after 5 seconds, Asterisk after 2. Asterisk needs neither the other unit nor Cisco Apps.
-- Put local changes of a unit in a drop-in (`systemctl edit cisco-stm`): the installer replaces the unit itself, and
+- Both run as the system user `voice-stm`. systemd starts them with the server, and again when they fail: `voice-stm`
+  after 5 seconds, Asterisk after 2. Asterisk needs neither the other unit nor Voice Apps.
+- Put local changes of a unit in a drop-in (`systemctl edit voice-stm`): the installer replaces the unit itself, and
   keeps the old one as `.service.old`.
-- `cisco-stm` listens on the Unix socket `/run/cisco-stm/http.sock`. Only the members of the group `cisco-stm` can open
+- `voice-stm` listens on the Unix socket `/run/voice-stm/http.sock`. Only the members of the group `voice-stm` can open
   it, and `www-data` (Apache) is one of them. No other web application of this server should run as `www-data`.
-- Apache sends `https://svc.example.net/stm/` to this socket, and marks the request with the header
-  `X-Cisco-Stm-Https`. A request without this mark is refused ("HTTPS only."). Nothing of Cisco STM is served on port
-  80, except the redirection.
+- Apache sends `https://svc.example.net/stm/` to this socket, and marks the request with the header `X-Voice-Stm-Https`.
+  A request without this mark is refused ("HTTPS only."). Nothing of STM is served on port 80, except the redirection.
 - Apache waits 30 seconds for an answer. An **Apply Config** that takes longer than 20 seconds goes on in the service,
   and the next page opened says how it ended.
-- Cisco STM asks Cisco Apps at each page who is logged in, on a private socket, and never sees a password of CUCM.
-- CUCM's images are Cisco Apps' too: Apache serves them from `/var/www/cisco-apps/cucm`. The pages work without them.
+- STM asks Voice Apps at each page who is logged in, on a private socket, and never sees a password of CUCM.
+- CUCM's images are Voice Apps' too: Apache serves them from `/var/www/voice-apps/cucm`. The pages work without them.
 
 `http://localhost/health`, on the socket, gives the state of the service in JSON. It is not published by Apache.
 
 | Key | What it says |
 |---|---|
 | `ready` | `true` when the login and Asterisk answer. Else `false`, and the HTTP status is 503 |
-| `login (cisco-apps)` | "answers", "does not answer" or "not asked yet" |
+| `login (voice-apps)` | "answers", "does not answer" or "not asked yet" |
 | `asterisk` | "running", "not read yet", or what is wrong ("Asterisk is not running") |
 | `jobs (seconds ago)` | when the trunks' status was last read, or why it was not |
 
 ## Passwords and security
 
 - The providers' passwords are in the database and in Asterisk's files as they are, **not encrypted**. Only the system
-  user `cisco-stm` can read these files (mode 600), and root. Keep your backups as private: whoever reads one can make
+  user `voice-stm` can read these files (mode 600), and root. Keep your backups as private: whoever reads one can make
   calls on your accounts.
 - A password is never shown again on a page, never logged, and never printed by a command. A saved password never
   follows a change of the server, the port, the SIP domain, the outbound proxy or the names: it must be typed again.
 - No secret file is to be made: the passwords are typed on the pages.
 - Who may log in, and how long a session lasts:
-  [Cisco Apps](https://github.com/darkponay/cisco-apps/blob/main/docs/use.md#the-login). Every administrator manages
+  [Voice Apps](https://github.com/darkponay/voice-apps/blob/main/docs/use.md#the-login). Every administrator manages
   every trunk.
 - Each application of the server checks its own forms: a form of one is worth nothing in another.
 - Calls are recognized by their address, never by the name the caller gives. Only CUCM's nodes may call out, and only
@@ -239,28 +238,28 @@ ports to the whole Internet**: strangers try every open SIP port to make calls o
 
 ## What the installer does
 
-Cisco Apps runs `deploy/install.sh`, as root. In this order:
+Voice Apps runs `deploy/install.sh`, as root. In this order:
 
-1. It stops before any change if the server does not run Debian 13, or if Cisco Apps is missing or older than level 8
-   (`cisco-apps-update --require 8`).
-2. It creates the system user `cisco-stm`.
-3. It copies the code to `/opt/cisco-stm/src`. It installs Cisco Apps' library and Cisco STM in `/opt/cisco-stm/venv`:
-   their Python libraries come from PyPI. It links `/usr/local/bin/cisco-stm`.
-4. It creates `/var/lib/cisco-stm`, the folder of the database.
-5. It compiles Asterisk in `/opt/cisco-stm/asterisk`: one version, whose source is checked by its SHA-256. This takes up
-   to an hour on a small server. It is done again only when Cisco STM needs another version.
-6. It writes `/etc/cisco-stm/config.toml` for the server's name, which Cisco Apps gives (`cisco-apps-update --host`). A
+1. It stops before any change if the server does not run Debian 13, or if Voice Apps is missing or older than level 8
+   (`voice-apps-update --require 8`).
+2. It creates the system user `voice-stm`.
+3. It copies the code to `/opt/voice-stm/src`. It installs Voice Apps' library and STM in `/opt/voice-stm/venv`: their
+   Python libraries come from PyPI. It links `/usr/local/bin/voice-stm`.
+4. It creates `/var/lib/voice-stm`, the folder of the database.
+5. It compiles Asterisk in `/opt/voice-stm/asterisk`: one version, whose source is checked by its SHA-256. This takes up
+   to an hour on a small server. It is done again only when STM needs another version.
+6. It writes `/etc/voice-stm/config.toml` for the server's name, which Voice Apps gives (`voice-apps-update --host`). A
    file already there is kept, and its name too.
-7. It installs the two services, enables them and starts them. `cisco-stm` always restarts; Asterisk only if it or its
+7. It installs the two services, enables them and starts them. `voice-stm` always restarts; Asterisk only if it or its
    unit changed. The files it replaces are kept as `.service.old`.
-8. It adds `www-data` to the group `cisco-stm`, and writes the two Apache files. It restarts Apache only when these
+8. It adds `www-data` to the group `voice-stm`, and writes the two Apache files. It restarts Apache only when these
    files or the group changed, after `apache2ctl configtest`. If Apache refuses the files, they are taken back.
-9. It writes the product file, `/etc/cisco-apps.d/cisco-stm.toml`, and runs `cisco-apps-update`: the login then knows
-   Cisco STM, and **Navigation** lists it.
-10. It checks that the login and Asterisk answer (`cisco-stm check`).
+9. It writes the product file, `/etc/voice-apps.d/voice-stm.toml`, and runs `voice-apps-update`: the login then knows
+   STM, and **Navigation** lists it.
+10. It checks that the login and Asterisk answer (`voice-stm check`).
 
-An Apache file or a product file that differs from Cisco STM's is replaced, and kept as `.bak`: the login needs the ones
-of this version.
+An Apache file or a product file that differs from STM's is replaced, and kept as `.bak`: the login needs the ones of
+this version.
 
-It asks nothing. The Debian packages, Apache's modules, the two sites, their certificate and CUCM's images are Cisco
+It asks nothing. The Debian packages, Apache's modules, the two sites, their certificate and CUCM's images are Voice
 Apps': this installer never changes them, nor the files of the other applications.

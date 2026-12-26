@@ -1,5 +1,5 @@
-"""Calls through a real Asterisk running Cisco STM's files: this plays the provider and two CUCM nodes.
-Run by tests/call_lab.sh, in a network of its own. Addresses: Cisco STM .1, CUCM .11 and .12, the provider .21,
+"""Calls through a real Asterisk running STM's files: this plays the provider and two CUCM nodes.
+Run by tests/call_lab.sh, in a network of its own. Addresses: STM .1, CUCM .11 and .12, the provider .21,
 a stranger .99 (10.9.0.0/24). Python's standard library only."""
 
 import hashlib
@@ -138,7 +138,7 @@ class Side:
     # ----- our own calls -----
 
     def call(self, number, caller, port, hang=True):
-        """Call Cisco STM: (the final code, its SDP answer)."""
+        """Call STM: (the final code, its SDP answer)."""
         id = f"{number}-{time.monotonic_ns()}"
         if self.tcp:
             conn = socket.create_connection((STM, port), source_address=(self.ip, 0))

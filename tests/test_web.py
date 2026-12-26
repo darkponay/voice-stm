@@ -1,50 +1,50 @@
 """The pages (administrators only): the host's common login, the tokens of the forms, the header, the menus. What every
-application does alike (who may see a page, Logout, the inactivity box, the look) is tested with the library, in cisco-apps;
-here, that Cisco STM uses it."""
+application does alike (who may see a page, Logout, the inactivity box, the look) is tested with the library, in voice-apps;
+here, that STM uses it."""
 
 import dataclasses
 import re
 
 import pytest
-from ciscoapps_client import COOKIE
-from ciscoapps_client.pages import FORM_SIZE, VIOLATION
-from ciscoapps_client.reading import Page, read
-from ciscoapps_client.testing import PUBLISHER, FakeCiscoApps
 from starlette.testclient import TestClient
+from voiceapps_client import COOKIE
+from voiceapps_client.pages import FORM_SIZE, VIOLATION
+from voiceapps_client.reading import Page, read
+from voiceapps_client.testing import PUBLISHER, FakeVoiceApps
 
-from ciscostm import config
-from ciscostm.server import State, create_app
-from ciscostm.store import Store
-from ciscostm.web.views import AdminViews
 from tests.test_cli import EXAMPLE
+from voicestm import config
+from voicestm.server import State, create_app
+from voicestm.store import Store
+from voicestm.web.views import AdminViews
 
 SITE = "https://testserver"
 BASE = f"{SITE}/ui"
 ORIGIN = {"Origin": SITE}
-LOGIN = f"{SITE}/?app=cisco-stm"  # the host's login page, Cisco STM chosen
+LOGIN = f"{SITE}/?app=voice-stm"  # the host's login page, STM chosen
 
 
 def make_state(tmp_path, socket=True, fake=None, **more):
-    """Cisco STM's state, from the example file: its database in `tmp_path`, listening on the socket (Apache's way in) or on
+    """STM's state, from the example file: its database in `tmp_path`, listening on the socket (Apache's way in) or on
     TCP; its config page at BASE."""
     cfg = config.load(EXAMPLE)
     cfg = dataclasses.replace(cfg, web=dataclasses.replace(
-        cfg.web, listen_socket="/run/cisco-stm/http.sock" if socket else "", admin_base_url=BASE))
-    fake = fake or FakeCiscoApps("cisco-stm")
+        cfg.web, listen_socket="/run/voice-stm/http.sock" if socket else "", admin_base_url=BASE))
+    fake = fake or FakeVoiceApps("voice-stm")
     return State(cfg, store=more.pop("store", None) or Store(tmp_path / "db"), apps=fake.client(), **more)
 
 
 def browser(app, fake):
     """A browser behind Apache's HTTPS site; login() gives it a session of `fake`."""
-    client = TestClient(app, base_url=SITE, headers={"X-Cisco-Stm-Https": "1"}, follow_redirects=False)
+    client = TestClient(app, base_url=SITE, headers={"X-Voice-Stm-Https": "1"}, follow_redirects=False)
     client.fake = fake
     return client
 
 
 @pytest.fixture
 def web(tmp_path):
-    """(the browser, the state, the stand-in for cisco-apps, the views)"""
-    fake = FakeCiscoApps("cisco-stm")
+    """(the browser, the state, the stand-in for voice-apps, the views)"""
+    fake = FakeVoiceApps("voice-stm")
     state = make_state(tmp_path, fake=fake)
     admin = AdminViews(state)
     yield browser(create_app(state, run_jobs=False, admin=admin), fake), state, fake, admin
@@ -52,7 +52,7 @@ def web(tmp_path):
 
 
 def login(client, user="bjones", name="Bob Jones", **more):
-    """Somebody logs in on the host's login page, and lands on Cisco STM's home page."""
+    """Somebody logs in on the host's login page, and lands on STM's home page."""
     if COOKIE in client.cookies:
         client.cookies.delete(COOKIE)
     client.cookies.set(COOKIE, client.fake.log_in(user, name, **more), domain="testserver.local", path="/")
@@ -97,13 +97,13 @@ def test_plain_http_is_refused(web):
     client, *_ = web
     login(client)
     for path in ("/ui/", "/ui/about", "/ui/go?to=trunks", "/ui/session"):
-        assert client.get(path, headers={"X-Cisco-Stm-Https": ""}).status_code == 403, path
+        assert client.get(path, headers={"X-Voice-Stm-Https": ""}).status_code == 403, path
 
 
 def test_https_header_is_trusted_only_from_the_socket_or_a_proxy(tmp_path):
     state = make_state(tmp_path, socket=False)
     app = create_app(state, run_jobs=False, admin=AdminViews(state))
-    headers = {"X-Cisco-Stm-Https": "1"}
+    headers = {"X-Voice-Stm-Https": "1"}
     outsider = TestClient(app, base_url=SITE, client=("192.0.2.9", 5000), follow_redirects=False)
     assert outsider.get("/ui/about", headers=headers).status_code == 403
     proxy = TestClient(app, base_url=SITE, client=("127.0.0.1", 5000), follow_redirects=False)
@@ -122,7 +122,7 @@ def test_the_login_is_the_hosts(web):
     assert home.status_code == 200 and read(home).root.first(class_="cuesHeaderTextBold").text == "bjones"
     assert "frame-ancestors 'none'" in home.headers["content-security-policy"]
     assert home.headers["cache-control"] == "no-store"
-    # No page asks for a password of CUCM, and nothing of the login is Cisco STM's.
+    # No page asks for a password of CUCM, and nothing of the login is STM's.
     assert 'type="password"' not in home.text and client.post("/ui/login", headers=ORIGIN).status_code == 405
     # Logged out in another application of the host: here too, at the next click.
     fake.logins.clear()
@@ -136,7 +136,7 @@ def test_an_administrator_no_more_loses_access_at_the_next_click(web):
     assert client.get("/ui/trunks").headers["location"] == f"{LOGIN}&ended=1"
 
 
-def test_while_cisco_apps_does_not_answer_the_pages_say_so(web):
+def test_while_voice_apps_does_not_answer_the_pages_say_so(web):
     client, _, fake, _ = web
     login(client)
     fake.down = True
@@ -231,12 +231,12 @@ def test_a_failure_shows_a_page_without_its_details(web, monkeypatch):
 # ----- the header, the menus, the files ---------------------------------------------------------
 
 
-def test_the_header_names_cisco_stm_and_its_menu_leads_to_the_other_applications(web):
+def test_the_header_names_voice_stm_and_its_menu_leads_to_the_other_applications(web):
     client, *_ = web
     home = login(client)
     page = read(home).root
-    assert "Cisco SIP Trunk Manager For Cisco Unified Communications Solutions" in page.text
-    assert page.first("select", id="appNav").first("option", selected=True).attrs["value"] == "cisco-stm"
+    assert "SIP Trunk Manager For Cisco Unified Communications Solutions" in page.text
+    assert page.first("select", id="appNav").first("option", selected=True).attrs["value"] == "voice-stm"
     # Browsers check the menu's form redirect against form-action: CUCM's origin, and only it, is allowed.
     assert f"form-action 'self' https://{PUBLISHER}:8443;" in home.headers["content-security-policy"]
 
@@ -284,7 +284,7 @@ def test_the_pages_have_no_inline_style_and_no_inline_script(web):
 
 
 def test_the_pages_work_without_cucms_images(web):
-    """They are Cisco Apps': Apache serves them (deploy/apache), Cisco STM has none."""
+    """They are Voice Apps': Apache serves them (deploy/apache), STM has none."""
     client, *_ = web
     assert client.get("/ui/static/cucm/Save24.gif").status_code == 404
 
@@ -301,7 +301,7 @@ def test_the_inactivity_box_is_on_every_page(web):
     assert kept.json()["idle_left"] == 1800 and session.uses == uses + 1
 
 
-def test_times_are_shown_in_the_time_zone_of_cisco_apps(web):
+def test_times_are_shown_in_the_time_zone_of_voice_apps(web):
     client, state, fake, _ = web
     login(client)
     add_trunk(client)
@@ -312,12 +312,15 @@ def test_times_are_shown_in_the_time_zone_of_cisco_apps(web):
         assert show(client, "/trunks/1").values["Modified"] == shown
 
 
-def test_the_pages_carry_cisco_stms_names_only(web):
+def test_the_pages_carry_voice_stms_names_only(web):
     """Outside "Navigation", no page names another application, its paths or its marker."""
     client, *_ = web
     for path, response in every_page(client):
         text = re.sub(r'<select id="appNav".*?</select>', "", response.text, flags=re.S)
-        for old in ("Cisco PDM", "Phone Directories", "cisco-pdm", "/pdm", "Pdm-Https", "Cisco UMB", "cisco-umb",
-                    "/umb", "Umb-Https", "Unity Connection", "Stalwart", "voicemail", "Cisco PRC",
-                    "cisco-prc", "/prc", "Phone Remote Control", "Cisco CLM", "cisco-clm", "/clm"):
-            assert old not in text, (path, old)
+        for other in ("Phone Directories", "voice-pdm", "voicepdm", "/pdm", "Pdm-Https", "Unified Messaging", "voice-umb",
+                      "voiceumb", "/umb", "Umb-Https", "Unity Connection", "Stalwart", "voicemail", "Phone Remote Control",
+                      "voice-prc", "voiceprc", "/prc", "Prc-Https", "Certificate Lifecycle", "voice-clm", "voiceclm", "/clm",
+                      "Clm-Https"):
+            assert other not in text, (path, other)
+        # Their short names, in what is read only: a token may hold three capital letters by chance.
+        assert not re.search(r"\b(PDM|UMB|PRC|CLM)\b", read(response).root.text), path

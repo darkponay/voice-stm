@@ -1,5 +1,5 @@
 """What the documentation says of the settings, the fields, the statuses, the messages and the commands is what the
-code does. (Its layout and its links: tests/test_docs_layout.py. The installation: tests/test_cisco_apps.py.)"""
+code does. (Its layout and its links: tests/test_docs_layout.py. The installation: tests/test_voice_apps.py.)"""
 
 from __future__ import annotations
 
@@ -7,21 +7,21 @@ import html
 import re
 from pathlib import Path
 
-import ciscoapps_client
-from ciscoapps_client import forms, texts
-from ciscoapps_client.pages import VIOLATION
+import voiceapps_client
+from voiceapps_client import forms, texts
+from voiceapps_client.pages import VIOLATION
 
-from ciscostm import cli, generator
-from ciscostm.asterisk import Asterisk, Live
-from ciscostm.config import BOOTSTRAP, MAX_CUCM_PORTS, SipConfig
-from ciscostm.store import Store
-from ciscostm.trunks import BY_IP, PROVIDERS, Trunk, Trunks
-from ciscostm.web import settings
-from ciscostm.web import trunks as pages
+from voicestm import cli, generator
+from voicestm.asterisk import Asterisk, Live
+from voicestm.config import BOOTSTRAP, MAX_CUCM_PORTS, SipConfig
+from voicestm.store import Store
+from voicestm.trunks import BY_IP, PROVIDERS, Trunk, Trunks
+from voicestm.web import settings
+from voicestm.web import trunks as pages
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-HELP = ROOT / "src" / "ciscostm" / "web" / "templates" / "help"
+HELP = ROOT / "src" / "voicestm" / "web" / "templates" / "help"
 SOURCES = "\n".join(path.read_text(encoding="utf-8") for path in (
     *(ROOT / "src").rglob("*.py"), *(ROOT / "deploy").glob("*.sh")))
 
@@ -73,9 +73,9 @@ def test_the_reference_lists_every_field_of_a_trunk_with_its_first_value():
 
 def test_every_status_of_a_trunk_is_explained(tmp_path):
     """Each text status() can give is in the documentation, and in the online help (the short ones: without what follows)."""
-    store = Store(tmp_path / "cisco-stm.db")
+    store = Store(tmp_path / "voice-stm.db")
     try:
-        asterisk = Asterisk(tmp_path / "cisco-stm.db", Trunks(store))
+        asterisk = Asterisk(tmp_path / "voice-stm.db", Trunks(store))
         trunk, by_ip = Trunk(id=1), Trunk(id=1, auth_mode=BY_IP)
         given = {asterisk.status(trunk)[0], asterisk.status(Trunk(id=1, enabled=False))[0]}
         asterisk.in_service = lambda trunk: True
@@ -124,8 +124,8 @@ def test_the_messages_quoted_are_the_ones_of_the_pages():
                  "The previous configuration is back, but Asterisk does not answer: see",
                  # The installer's.
                  "the source downloaded is not the one expected", "Compiling (this takes a while)...", "the build failed",
-                 "configure failed", "Asterisk did not start", "Cisco STM did not start",
-                 "Apache refused Cisco STM's snippets (above): they were taken back, apache2 was not restarted"):
+                 "configure failed", "Asterisk did not start", "STM did not start",
+                 "Apache refused STM's snippets (above): they were taken back, apache2 was not restarted"):
         assert text in SOURCES.replace('"\n                                        f"', ""), text
         assert text in trouble, text
 
@@ -153,7 +153,7 @@ def test_what_to_set_in_cucm_is_what_the_trunks_page_lists():
 def test_every_command_is_in_the_documentation():
     parser = cli._parser()
     commands = next(a for a in parser._actions if a.dest == "command").choices
-    assert {row[0].strip("`") for row in rows(section("use.md", "Commands"))} == {f"cisco-stm {name}" for name in commands}
+    assert {row[0].strip("`") for row in rows(section("use.md", "Commands"))} == {f"voice-stm {name}" for name in commands}
 
 
 def test_the_fields_named_are_the_ones_of_the_pages():
@@ -169,13 +169,13 @@ def test_the_fields_named_are_the_ones_of_the_pages():
 
 
 def test_what_is_in_bold_in_the_instructions_is_on_a_page():
-    """In bold in the tables and the steps: a field, a button or a menu of Cisco STM's pages, or one of CUCM's."""
-    library = Path(ciscoapps_client.__file__).parent  # the buttons and the words of every application
-    on_pages = "".join(path.read_text(encoding="utf-8") for folder in (ROOT / "src" / "ciscostm", library)
+    """In bold in the tables and the steps: a field, a button or a menu of STM's pages, or one of CUCM's."""
+    library = Path(voiceapps_client.__file__).parent  # the buttons and the words of every application
+    on_pages = "".join(path.read_text(encoding="utf-8") for folder in (ROOT / "src" / "voicestm", library)
                        for path in folder.rglob("*.*") if path.suffix in (".html", ".py"))
     on_pages += "Confirm Password"  # the second field of a password: the library makes its label
     cucms = {"External Phone Number Mask", "Run On All Active Unified CM Nodes",  # not in the steps the trunk's page lists
-             "System > Installed Applications"}  # Cisco Apps'
+             "System > Installed Applications"}  # Voice Apps'
     sentences = {"Another program has a port", "Asterisk's files were changed by hand or damaged",
                  "the calls in progress on every trunk are cut"}
     for name in ("use.md", "troubleshoot.md"):

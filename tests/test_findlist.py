@@ -1,13 +1,13 @@
 """Device > Trunk: the columns of the list, what sorts it and what is searched in it. How every list works (the pages, "Rows
-per Page", the memory of the session, the rows that are ticked) is tested with the library, in cisco-apps. "Delete Selected":
+per Page", the memory of the session, the rows that are ticked) is tested with the library, in voice-apps. "Delete Selected":
 tests/test_trunks.py."""
 
 from __future__ import annotations
 
-from ciscostm.asterisk import Live
-from ciscostm.config import SipConfig
-from ciscostm.trunks import Trunk, Trunks
 from tests.test_web import BASE, login, show, web  # noqa: F401 (the fixture)
+from voicestm.asterisk import Live
+from voicestm.config import SipConfig
+from voicestm.trunks import Trunk, Trunks
 
 
 def add_trunks(state, *names, provider="generic"):

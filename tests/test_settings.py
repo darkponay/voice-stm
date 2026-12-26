@@ -1,4 +1,4 @@
-"""Settings set on the config page (kept in the database; config.toml holds only the bootstrap ones), cisco-apps' (the time
+"""Settings set on the config page (kept in the database; config.toml holds only the bootstrap ones), voice-apps' (the time
 zone), the job that reads Asterisk, and the service's health."""
 
 from __future__ import annotations
@@ -7,18 +7,18 @@ import asyncio
 import logging
 
 import pytest
-from ciscoapps_client import Settings
-from ciscoapps_client.testing import PUBLISHER, FakeCiscoApps
+from voiceapps_client import Settings
+from voiceapps_client.testing import PUBLISHER, FakeVoiceApps
 
-from ciscostm import cli
-from ciscostm import config as config_mod
-from ciscostm import server as server_module
-from ciscostm.asterisk import Asterisk, AsteriskError
-from ciscostm.config import BOOTSTRAP, PAGE_SETTINGS, ConfigError
-from ciscostm.server import State, kept_settings
-from ciscostm.store import Store, StoreError
-from ciscostm.trunks import Trunks
 from tests.test_cli import EXAMPLE, config_file
+from voicestm import cli
+from voicestm import config as config_mod
+from voicestm import server as server_module
+from voicestm.asterisk import Asterisk, AsteriskError
+from voicestm.config import BOOTSTRAP, PAGE_SETTINGS, ConfigError
+from voicestm.server import State, kept_settings
+from voicestm.store import Store, StoreError
+from voicestm.trunks import Trunks
 
 
 def test_the_page_settings_and_the_bootstrap_ones_do_not_overlap():
@@ -40,7 +40,7 @@ def test_settings_come_from_the_database_and_say_where_they_come_from(tmp_path):
 
 
 def test_the_store_keeps_settings_and_secrets_together(tmp_path):
-    store = Store(tmp_path / "cisco-stm.db")
+    store = Store(tmp_path / "voice-stm.db")
     try:
         store.set_settings({"sip.provider_port": 5160, "sip.cucm_nodes": ["192.0.2.11"]}, by="bjones",
                            secrets={"trunk.1.password": "pw"})
@@ -57,7 +57,7 @@ def test_the_store_keeps_settings_and_secrets_together(tmp_path):
 def test_the_effective_configuration_reads_the_database(tmp_path):
     path = config_file(tmp_path)
     assert cli.effective_config(path).sip.provider_port == 5060  # no database yet: the defaults
-    store = Store(tmp_path / "cisco-stm.db")
+    store = Store(tmp_path / "voice-stm.db")
     store.set_settings({"sip.provider_port": 5160})
     store.close()
     cfg = cli.effective_config(path)
@@ -69,12 +69,12 @@ def test_the_example_configuration_still_loads():
     assert all(cfg.origins[k] == "default" for k in PAGE_SETTINGS) and cfg.notes == ()
 
 
-# ----- cisco-apps' settings --------------------------------------------------------------
+# ----- voice-apps' settings --------------------------------------------------------------
 
 
 @pytest.fixture
 def fake():
-    return FakeCiscoApps("cisco-stm", timezone="Europe/Paris")
+    return FakeVoiceApps("voice-stm", timezone="Europe/Paris")
 
 
 class FakeConsole:
@@ -90,7 +90,7 @@ class FakeConsole:
 
 @pytest.fixture
 def state(tmp_path, fake):
-    store = Store(tmp_path / "cisco-stm.db")
+    store = Store(tmp_path / "voice-stm.db")
     state = State(config_mod.load(config_file(tmp_path)), store=store, apps=fake.client(),
                   asterisk=Asterisk(store.path, Trunks(store), FakeConsole()))
     yield state
@@ -116,7 +116,7 @@ def running(state, work):
     asyncio.run(go())
 
 
-def test_the_time_zone_is_cisco_apps_and_a_change_is_noticed(state, fake):
+def test_the_time_zone_is_voice_apps_and_a_change_is_noticed(state, fake):
     assert state.shared.timezone == ""  # not answered yet: the server's
 
     async def work():
@@ -127,7 +127,7 @@ def test_the_time_zone_is_cisco_apps_and_a_change_is_noticed(state, fake):
         await until(lambda: state.shared.timezone == "Asia/Tokyo")
 
     running(state, work)
-    assert Settings.load(state.store.shared_settings()).timezone == "Asia/Tokyo"  # kept, for a start without cisco-apps
+    assert Settings.load(state.store.shared_settings()).timezone == "Asia/Tokyo"  # kept, for a start without voice-apps
 
 
 def test_saved_settings_that_are_not_usable_leave_those_of_the_start(state, caplog):
@@ -138,12 +138,12 @@ def test_saved_settings_that_are_not_usable_leave_those_of_the_start(state, capl
     assert any("the SIP settings saved are not usable" in r.getMessage() for r in caplog.records)
 
 
-def test_a_start_without_cisco_apps_takes_the_settings_it_last_gave(state, fake):
+def test_a_start_without_voice_apps_takes_the_settings_it_last_gave(state, fake):
     asyncio.run(state.take_settings(Settings(version=4, publisher=PUBLISHER, timezone="Europe/Paris")))
     fake.down = True
     again = State(state.cfg, store=state.store, apps=fake.client())
     assert again.shared.timezone == "Europe/Paris" and again.shared.publisher == PUBLISHER
-    assert again.shared.password == ""  # Cisco STM has no right to it
+    assert again.shared.password == ""  # STM has no right to it
     state.store.keep_shared_settings("{not json")  # changed by hand: asked again, no failed start
     assert kept_settings(state.store) == Settings()
 
@@ -151,14 +151,14 @@ def test_a_start_without_cisco_apps_takes_the_settings_it_last_gave(state, fake)
 def test_the_health_is_the_logins_and_asterisks(state, fake, monkeypatch):
     monkeypatch.setattr(server_module, "ASTERISK_SECONDS", 0.01)
     before = state.health()
-    assert before["ready"] is False and before["login (cisco-apps)"] == "not asked yet"
+    assert before["ready"] is False and before["login (voice-apps)"] == "not asked yet"
     assert before["asterisk"] == "not read yet" and before["jobs (seconds ago)"] == {}
 
     async def work():
         await until(lambda: state.health()["ready"] and state.jobs)
         health = state.health()
-        assert set(health) == {"ready", "login (cisco-apps)", "asterisk", "jobs (seconds ago)"}
-        assert health["login (cisco-apps)"] == "answers" and health["asterisk"] == "running"
+        assert set(health) == {"ready", "login (voice-apps)", "asterisk", "jobs (seconds ago)"}
+        assert health["login (voice-apps)"] == "answers" and health["asterisk"] == "running"
         assert health["jobs (seconds ago)"]["asterisk"]["ok_at"] == 0
         state.asterisk.cli.problem = "Asterisk is not running"
         await until(lambda: state.health()["asterisk"] == "Asterisk is not running")
@@ -168,22 +168,22 @@ def test_the_health_is_the_logins_and_asterisks(state, fake, monkeypatch):
         fake.down = True
         with pytest.raises(Exception, match="does not answer"):
             await state.apps.settings()
-        assert state.health()["ready"] is False and state.health()["login (cisco-apps)"] == "does not answer"
+        assert state.health()["ready"] is False and state.health()["login (voice-apps)"] == "does not answer"
         assert state.health()["asterisk"] == "running"
 
     running(state, work)
 
 
-# ----- the trunks' status: read whether cisco-apps answers or not ------------------------------
+# ----- the trunks' status: read whether voice-apps answers or not ------------------------------
 
 
 def messages(caplog, level):
-    return [r.getMessage() for r in caplog.records if r.name == "ciscostm.server" and r.levelno == level]
+    return [r.getMessage() for r in caplog.records if r.name == "voicestm.server" and r.levelno == level]
 
 
-def test_asterisk_is_read_while_cisco_apps_is_down(state, fake, monkeypatch, caplog):
+def test_asterisk_is_read_while_voice_apps_is_down(state, fake, monkeypatch, caplog):
     monkeypatch.setattr(server_module, "ASTERISK_SECONDS", 0.01)
-    caplog.set_level(logging.INFO, logger="ciscostm.server")
+    caplog.set_level(logging.INFO, logger="voicestm.server")
     fake.down = True
 
     async def work():

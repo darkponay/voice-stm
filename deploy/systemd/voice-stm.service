@@ -1,26 +1,26 @@
 [Unit]
-Description=Cisco STM (Cisco SIP Trunk Manager)
-# cisco-apps: the login. Cisco STM starts without it, and the calls never need it.
-After=network-online.target cisco-apps.service
+Description=STM (SIP Trunk Manager)
+# voice-apps: the login. STM starts without it, and the calls never need it.
+After=network-online.target voice-apps.service
 Wants=network-online.target
 
 [Service]
 Type=exec
-User=cisco-stm
-Group=cisco-stm
-ExecStart=/opt/cisco-stm/venv/bin/cisco-stm --config /etc/cisco-stm/config.toml serve
+User=voice-stm
+Group=voice-stm
+ExecStart=/opt/voice-stm/venv/bin/voice-stm --config /etc/voice-stm/config.toml serve
 Restart=on-failure
 RestartSec=5
 # A request in progress has 25 seconds to finish. The calls go on: Asterisk has a unit of its own.
 TimeoutStopSec=30
 UMask=0027
 
-# /run/cisco-stm: the Unix socket Apache connects to (web.listen_socket).
-# Only the cisco-stm group (which www-data joins) can reach it.
-RuntimeDirectory=cisco-stm
+# /run/voice-stm: the Unix socket Apache connects to (web.listen_socket).
+# Only the voice-stm group (which www-data joins) can reach it.
+RuntimeDirectory=voice-stm
 RuntimeDirectoryMode=0750
-# /var/lib/cisco-stm: the database (database.path).
-StateDirectory=cisco-stm
+# /var/lib/voice-stm: the database (database.path).
+StateDirectory=voice-stm
 StateDirectoryMode=0700
 # Passwords are set on the config page and kept in the database (0600): no secret file.
 

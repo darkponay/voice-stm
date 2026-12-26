@@ -1,9 +1,9 @@
-"""SQLite storage: everything Cisco STM knows. The settings and passwords set on the config page, the SIP trunks
-(trunks.py reads and writes those), and the settings cisco-apps last gave.
+"""SQLite storage: everything STM knows. The settings and passwords set on the config page, the SIP trunks
+(trunks.py reads and writes those), and the settings voice-apps last gave.
 
 The settings (config.PAGE_SETTINGS) are kept as JSON. Passwords and keys are kept as they are: the
-database is Cisco STM's alone (0600), and they are never shown, logged or printed. Who may use the
-config page is not kept here: the login is cisco-apps'.
+database is STM's alone (0600), and they are never shown, logged or printed. Who may use the
+config page is not kept here: the login is voice-apps'.
 
 The writes that the running service must notice bump a counter (data_version), so that it sees
 the changes made by the command line or the config page without a restart.
@@ -36,7 +36,7 @@ MIGRATIONS = [
         set_at TEXT NOT NULL,
         set_by TEXT
     );
-    -- Passwords and keys, as they are: the database is Cisco STM's alone (0600). Never shown,
+    -- Passwords and keys, as they are: the database is STM's alone (0600). Never shown,
     -- logged or printed.
     CREATE TABLE secret (
         name   TEXT PRIMARY KEY,  -- e.g. cucm_password
@@ -44,7 +44,7 @@ MIGRATIONS = [
         set_at TEXT NOT NULL,
         set_by TEXT               -- who set it (config page user, or "... (command line)")
     );
-    -- The one-time code that opens the setup wizard (cisco-stm setup-code): only its digest.
+    -- The one-time code that opens the setup wizard (voice-stm setup-code): only its digest.
     CREATE TABLE setup_code (
         id         INTEGER PRIMARY KEY CHECK (id = 1),  -- one code at a time
         digest     TEXT NOT NULL,                       -- sha256 of the code
@@ -63,7 +63,7 @@ MIGRATIONS = [
     CREATE TABLE last_login (
         userid  TEXT PRIMARY KEY,  -- an admin's CUCM user ID, casefolded
         at      TEXT NOT NULL,     -- ISO, UTC
-        address TEXT NOT NULL      -- the client's address, as Cisco STM saw it
+        address TEXT NOT NULL      -- the client's address, as STM saw it
     );
 
     -- The SIP trunks (trunks.py). Their passwords are secrets: "trunk.<id>.password".
@@ -77,15 +77,15 @@ MIGRATIONS = [
     );
     """,
     """
-    -- The login, the administrators, CUCM's settings and the time zone are cisco-apps', shared by the applications
-    -- of the host. Cisco STM's own ones go, with the password of its CUCM account.
+    -- The login, the administrators, CUCM's settings and the time zone are voice-apps', shared by the applications
+    -- of the host. STM's own ones go, with the password of its CUCM account.
     DELETE FROM setting WHERE key LIKE 'cucm.%'
         OR key IN ('web.timezone', 'web.admin_groups', 'web.admin_users', 'web.admin_refresh_seconds');
     DELETE FROM secret WHERE name = 'cucm_password';
     DROP TABLE setup_code;
     DROP TABLE login_failure;
     DROP TABLE last_login;
-    -- What cisco-apps last gave (ciscoapps_client.Settings.dump): Cisco STM starts with it when cisco-apps does not
+    -- What voice-apps last gave (voiceapps_client.Settings.dump): STM starts with it when voice-apps does not
     -- answer.
     CREATE TABLE shared (
         id       INTEGER PRIMARY KEY CHECK (id = 1),
@@ -156,7 +156,7 @@ class Store:
                 self._db.execute("BEGIN IMMEDIATE")
                 version = self._db.execute("PRAGMA user_version").fetchone()[0]
                 if version > len(MIGRATIONS):
-                    raise StoreError(f"{self.path} was created by a newer version of Cisco STM")
+                    raise StoreError(f"{self.path} was created by a newer version of STM")
                 for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
                     if callable(script):  # a migration that needs Python
                         script(self._db)
@@ -256,10 +256,10 @@ class Store:
                 (name, value, _now(), by),
             )
 
-    # ----- cisco-apps' settings -----
+    # ----- voice-apps' settings -----
 
     def shared_settings(self) -> str | None:
-        """What cisco-apps last gave (ciscoapps_client.Settings.dump), None before its first answer."""
+        """What voice-apps last gave (voiceapps_client.Settings.dump), None before its first answer."""
         rows = self._read("SELECT settings FROM shared WHERE id = 1")
         return rows[0]["settings"] if rows else None
 

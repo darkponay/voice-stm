@@ -1,15 +1,15 @@
 """Command line.
 
-    cisco-stm settings                   every setting the config page sets: its value, and where it comes from (the
+    voice-stm settings                   every setting the config page sets: its value, and where it comes from (the
                                          config page or the default)
-    cisco-stm check                      test the host's common login (cisco-apps), the database and Asterisk
-    cisco-stm trunks                     each trunk's status, as Asterisk gives it; 1 if one needs attention (for a
+    voice-stm check                      test the host's common login (voice-apps), the database and Asterisk
+    voice-stm trunks                     each trunk's status, as Asterisk gives it; 1 if one needs attention (for a
                                          monitoring system)
-    cisco-stm asterisk-config            write Asterisk's first files (the unit cisco-stm-asterisk runs it)
-    cisco-stm serve                      the service
+    voice-stm asterisk-config            write Asterisk's first files (the unit voice-stm-asterisk runs it)
+    voice-stm serve                      the service
 
-Every setting but the bootstrap file's (/etc/cisco-stm/config.toml) is set on the config page: no command changes one.
-The login, the administrators, CUCM's settings and the time zone are cisco-apps' ("cisco-apps check" tests them).
+Every setting but the bootstrap file's (/etc/voice-stm/config.toml) is set on the config page: no command changes one.
+The login, the administrators, CUCM's settings and the time zone are voice-apps' ("voice-apps check" tests them).
 """
 
 from __future__ import annotations
@@ -26,16 +26,16 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from ciscoapps_client import CiscoApps, Unavailable
+from voiceapps_client import Unavailable, VoiceApps
 
-from ciscostm import config as config_mod
-from ciscostm.asterisk import UNIT, Asterisk, AsteriskError
-from ciscostm.config import BOOTSTRAP, PAGE_SETTINGS, SETTING_MENUS, Config, ConfigError, setting_menu
-from ciscostm.server import APP
-from ciscostm.store import Store, StoreError
-from ciscostm.trunks import Trunks
+from voicestm import config as config_mod
+from voicestm.asterisk import UNIT, Asterisk, AsteriskError
+from voicestm.config import BOOTSTRAP, PAGE_SETTINGS, SETTING_MENUS, Config, ConfigError, setting_menu
+from voicestm.server import APP
+from voicestm.store import Store, StoreError
+from voicestm.trunks import Trunks
 
-log = logging.getLogger("ciscostm")
+log = logging.getLogger("voicestm")
 
 
 # ----- the config page's settings ------------------------------------------
@@ -75,15 +75,15 @@ def setting_text(cfg: Config, key: str) -> str:
 
 
 def settings_summary(cfg: Config) -> str:
-    """One line for cisco-stm check: where the settings come from."""
+    """One line for voice-stm check: where the settings come from."""
     counts = Counter(cfg.origins.get(key, "default") for key in PAGE_SETTINGS)
-    return f"{counts['database']} set on the config page, {counts['default']} default (see \"cisco-stm settings\")"
+    return f"{counts['database']} set on the config page, {counts['default']} default (see \"voice-stm settings\")"
 
 
 def refuse_root(database: Path) -> None:
-    """As root, refuse to open a database that belongs to another user (the cisco-stm user):
+    """As root, refuse to open a database that belongs to another user (the voice-stm user):
     files root would leave next to it (its -wal and -shm) could stop the service. Run the
-    command line as that user: sudo -u cisco-stm cisco-stm ..."""
+    command line as that user: sudo -u voice-stm voice-stm ..."""
     geteuid = getattr(os, "geteuid", None)
     if geteuid is None or geteuid() != 0:
         return
@@ -92,7 +92,7 @@ def refuse_root(database: Path) -> None:
     except OSError:
         return  # not there yet: nothing of the service's to spoil
     if owner != 0:
-        raise ConfigError(f"run cisco-stm as the owner of {database.parent} (sudo -u cisco-stm cisco-stm ...), not as "
+        raise ConfigError(f"run voice-stm as the owner of {database.parent} (sudo -u voice-stm voice-stm ...), not as "
                           "root")
 
 
@@ -113,17 +113,17 @@ def effective_config(path: str | Path | None) -> Config:
 
 
 class Context:
-    """The storage and cisco-apps, opened only when a command needs them."""
+    """The storage and voice-apps, opened only when a command needs them."""
 
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
-        self._apps: CiscoApps | None = None
+        self._apps: VoiceApps | None = None
         self._store: Store | None = None
 
     @property
-    def apps(self) -> CiscoApps:
+    def apps(self) -> VoiceApps:
         if self._apps is None:
-            self._apps = CiscoApps(APP)
+            self._apps = VoiceApps(APP)
         return self._apps
 
     @property
@@ -154,9 +154,9 @@ async def cmd_settings(cfg: Config, args: argparse.Namespace, ctx: Context) -> i
     print(f"Configuration file  {cfg.path}")
     for note in cfg.notes:
         print(f"WARNING: {note}")
-    print("Origins: database = set on the config page; default = Cisco STM's own")
+    print("Origins: database = set on the config page; default = STM's own")
     print()
-    print("In config.toml only (Cisco STM needs them before its database and pages exist; the installer writes them):")
+    print("In config.toml only (STM needs them before its database and pages exist; the installer writes them):")
     for key in BOOTSTRAP:
         print(f"  {key:<38} {setting_text(cfg, key)}")
     for menu in SETTING_MENUS:
@@ -166,12 +166,12 @@ async def cmd_settings(cfg: Config, args: argparse.Namespace, ctx: Context) -> i
             if setting_menu(key) == menu:
                 print(f"  {key:<38} {setting_text(cfg, key):<32} {origin_text(cfg, key, info)}")
     print()
-    print("The administrators, CUCM's settings and the time zone: cisco-apps (Navigation > Cisco Apps Administration).")
+    print("The administrators, CUCM's settings and the time zone: voice-apps (Navigation > Voice Apps Administration).")
     return 0
 
 
 async def cmd_check(cfg: Config, args: argparse.Namespace, ctx: Context) -> int:
-    """Test the host's common login (cisco-apps), the database and Asterisk; 1 when cisco-apps or Asterisk does not
+    """Test the host's common login (voice-apps), the database and Asterisk; 1 when voice-apps or Asterisk does not
     answer."""
     print(f"Configuration  {cfg.path}")
     for note in cfg.notes:
@@ -181,17 +181,17 @@ async def cmd_check(cfg: Config, args: argparse.Namespace, ctx: Context) -> int:
     try:
         shared = await ctx.apps.settings()
     except Unavailable:
-        problem = f"cisco-apps does not answer on {ctx.apps.socket}: nobody can log in (systemctl status cisco-apps)"
+        problem = f"voice-apps does not answer on {ctx.apps.socket}: nobody can log in (systemctl status voice-apps)"
     if problem:
         print(f"Login          {problem}")
     else:
         zone = shared.timezone or "the server's"
-        print(f"Login          cisco-apps answers on {ctx.apps.socket}: CUCM publisher "
+        print(f"Login          voice-apps answers on {ctx.apps.socket}: CUCM publisher "
               f"{shared.publisher or 'not set up yet'}, time zone {zone}")
     # Opened by the settings above, or here.
     print(f"Database       {ctx.store.path}: OK")
     try:
-        print(f"Asterisk       {_asterisk(cfg, ctx)[0].version()}: OK (\"cisco-stm trunks\" for the trunks)")
+        print(f"Asterisk       {_asterisk(cfg, ctx)[0].version()}: OK (\"voice-stm trunks\" for the trunks)")
     except AsteriskError as exc:
         print(f"Asterisk       {exc} (systemctl status {UNIT})")
         return 1
@@ -228,12 +228,12 @@ async def cmd_asterisk_config(cfg: Config, args: argparse.Namespace, ctx: Contex
 def serve(cfg: Config) -> int:
     import uvicorn  # noqa: PLC0415 - not needed by the other commands
 
-    from ciscostm.server import State, create_app  # noqa: PLC0415
-    from ciscostm.web.views import AdminViews  # noqa: PLC0415
+    from voicestm.server import State, create_app  # noqa: PLC0415
+    from voicestm.web.views import AdminViews  # noqa: PLC0415
 
     for note in cfg.notes:
         log.warning("%s", note)
-    state = State(cfg, store=Store(cfg.database.path), apps=CiscoApps(APP))
+    state = State(cfg, store=Store(cfg.database.path), apps=VoiceApps(APP))
     admin = None
     if cfg.web.admin_base_url:
         admin = AdminViews(state)
@@ -251,7 +251,7 @@ def serve(cfg: Config) -> int:
             server_header=False,
             timeout_keep_alive=75,
             timeout_graceful_shutdown=25,  # a request in progress finishes within the unit's TimeoutStopSec=30
-            access_log=False,  # Apache logs requests; Cisco STM logs refusals and errors
+            access_log=False,  # Apache logs requests; STM logs refusals and errors
             log_config=None,
         )
     ).run()
@@ -260,11 +260,11 @@ def serve(cfg: Config) -> int:
 
 # ----- argument parsing -----------------------------------------------------
 
-COMMAND = "cisco-stm"
+COMMAND = "voice-stm"
 
 
 class _HelpFormatter(argparse.HelpFormatter):
-    """argparse's own, except that wrapping a help text never cuts "cisco-stm" (the command,
+    """argparse's own, except that wrapping a help text never cuts "voice-stm" (the command,
     its user, its paths) at its hyphen: it is wrapped as one word, with a non-breaking hyphen."""
 
     HELD = COMMAND.replace("-", "‑")
@@ -287,8 +287,8 @@ class _Parser(argparse.ArgumentParser):
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = _Parser(prog="cisco-stm", description="Cisco STM")
-    parser.add_argument("-c", "--config", help="the bootstrap file (default: $CISCO_STM_CONFIG or /etc/cisco-stm/config.toml)")
+    parser = _Parser(prog="voice-stm", description="STM (SIP Trunk Manager)")
+    parser.add_argument("-c", "--config", help="the bootstrap file (default: $VOICE_STM_CONFIG or /etc/voice-stm/config.toml)")
     parser.add_argument("-v", "--verbose", action="store_true", help="show progress messages")
     sub = parser.add_subparsers(dest="command", required=True)
 

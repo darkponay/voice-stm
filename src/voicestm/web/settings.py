@@ -17,16 +17,16 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from ciscoapps_client import Session, forms, texts
-from ciscoapps_client.forms import Field, Group, Row
-from ciscoapps_client.pages import SAVE, SET_TO_DEFAULT, Button
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
+from voiceapps_client import Session, forms, texts
+from voiceapps_client.forms import Field, Group, Row
+from voiceapps_client.pages import SAVE, SET_TO_DEFAULT, Button
 
-from ciscostm import config
-from ciscostm.config import FORMATS, MAX_CUCM_PORTS, ConfigError, SipConfig
-from ciscostm.store import StoreError
+from voicestm import config
+from voicestm.config import FORMATS, MAX_CUCM_PORTS, ConfigError, SipConfig
+from voicestm.store import StoreError
 
 log = logging.getLogger(__name__)
 
@@ -63,11 +63,11 @@ GROUPS = (
               help="The same as in the SIP Trunk Security Profile in CUCM."),
         Field("sip.cucm_format", "Numbers Sent to CUCM", "choice", tuple(FORMATS.items()), default=DEFAULTS["sip.cucm_format"],
               help="How the called and the calling numbers are written on incoming calls. CUCM's own calls may be written in "
-                   "any of these forms: Cisco STM recognizes them."),
+                   "any of these forms: STM recognizes them."),
     )),
     ("Cisco Unified CM Port Information", (
         _port("sip.cucm_port_first", "First CUCM Port",
-              "Each trunk has a port of its own on CUCM's side, from this one: it is how Cisco STM knows which provider CUCM "
+              "Each trunk has a port of its own on CUCM's side, from this one: it is how STM knows which provider CUCM "
               "chose."),
         Field("sip.cucm_port_count", "Number of CUCM Ports", "int", required=True, size=6, low=1, high=MAX_CUCM_PORTS,
               default=DEFAULTS["sip.cucm_port_count"], help="There are as many trunks at most."),
@@ -150,7 +150,7 @@ class SettingsPages:
 
         problem = [("error", saved.problem)] if saved.problem else []
         return self.page(
-            "ciscoapps/form.html", session, status, title=TITLE, topic="sip-settings", related=[("trunks", "Trunks")],
+            "voiceapps/form.html", session, status, title=TITLE, topic="sip-settings", related=[("trunks", "Trunks")],
             buttons=[SAVE, SET_TO_DEFAULT, Button("Apply Config", "apply", post="/trunks/apply", hidden={"back": "sip"})],
             messages=[("error", forms.refused(errors, FIELDS))] if errors else messages,
             notices=[*problem, *self._trunk_notices()], notes=[RESTART],

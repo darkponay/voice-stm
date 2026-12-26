@@ -5,9 +5,9 @@ for tests/call_lab.sh: the same with --calls at the end.
 import sys
 from pathlib import Path
 
-from ciscostm import generator
-from ciscostm.config import SipConfig
-from ciscostm.trunks import BY_IP, Trunk, check
+from voicestm import generator
+from voicestm.config import SipConfig
+from voicestm.trunks import BY_IP, Trunk, check
 
 prefix, folder, out = sys.argv[1:4]
 sip = SipConfig(gateway_ip="127.0.0.1", cucm_nodes=("127.0.0.11", "127.0.0.12"), provider_port=15060, provider_tls_port=15061,

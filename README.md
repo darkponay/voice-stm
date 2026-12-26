@@ -1,6 +1,6 @@
-# Cisco STM
+# STM
 
-**Cisco SIP Trunk Manager**: Cisco STM registers SIP trunks to telephone providers and connects them to CUCM.
+**SIP Trunk Manager**: STM registers SIP trunks to telephone providers and connects them to CUCM.
 
 Not a Cisco product.
 
@@ -9,8 +9,8 @@ Not a Cisco product.
 Many telephone providers ask a SIP trunk to register: it logs in to their server with a user name and a password. Cisco
 Unified Communications Manager (CUCM) cannot do that for a SIP trunk.
 
-Cisco STM does it in the place of CUCM. It registers with each provider, and hands each one to CUCM as a SIP trunk of
-its own. It also works with the providers that recognize your server by its IP address, without a password.
+STM does it in the place of CUCM. It registers with each provider, and hands each one to CUCM as a SIP trunk of its own.
+It also works with the providers that recognize your server by its IP address, without a password.
 
 It is for the administrator of a CUCM who has an account with one or more SIP providers.
 
@@ -40,21 +40,21 @@ It is for the administrator of a CUCM who has an account with one or more SIP pr
 ## How it works
 
 ```
-administrator's browser ── HTTPS ── Apache ── Cisco STM ── Cisco Apps (login, time zone) ── CUCM publisher
-                                                  │ writes its files, reads its status
-                                                  ▼
- provider A ── SIP, registration ──┐             ┌── SIP, port 5071 ── CUCM nodes
-                                   ├─ Asterisk ──┤
- provider B ── SIP, registration ──┘             └── SIP, port 5072 ── CUCM nodes
+administrator's browser ── HTTPS ── Apache ── STM ── Voice Apps (login, time zone) ── CUCM publisher
+                                               │ writes its files, reads its status
+                                               ▼
+      provider A ── SIP, registration ──┐             ┌── SIP, port 5071 ── CUCM nodes
+                                        ├─ Asterisk ──┤
+      provider B ── SIP, registration ──┘             └── SIP, port 5072 ── CUCM nodes
 ```
 
-The calls go through Asterisk, a SIP server. It is Cisco STM's own: the installer compiles it, with only the parts that
-a trunk needs, in a folder of its own. Nothing is set in Asterisk by hand.
+The calls go through Asterisk, a SIP server. It is STM's own: the installer compiles it, with only the parts that a
+trunk needs, in a folder of its own. Nothing is set in Asterisk by hand.
 
-Cisco STM keeps its settings in a database, and writes Asterisk's files from it. The calls go on when Cisco STM's pages
-or the login are stopped: Asterisk needs neither.
+STM keeps its settings in a database, and writes Asterisk's files from it. The calls go on when STM's pages or the login
+are stopped: Asterisk needs neither.
 
-It is installed by [Cisco Apps](https://github.com/darkponay/cisco-apps), next to the other applications of the same
+It is installed by [Voice Apps](https://github.com/darkponay/voice-apps), next to the other applications of the same
 server, and shares their login page and their menu.
 
 ## Documentation
@@ -71,5 +71,5 @@ The pages have their own help: **Help > Contents**, and **Help > This Page**.
 
 ## Status
 
-> Cisco STM 0.3.0. Its calls were tested through a real Asterisk, with a simulated provider and simulated CUCM nodes.
-> Read [what was not tested](docs/develop.md#not-tested) before you count on it.
+> STM 0.3.0. Its calls were tested through a real Asterisk, with a simulated provider and simulated CUCM nodes. Read
+> [what was not tested](docs/develop.md#not-tested) before you count on it.

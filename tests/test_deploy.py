@@ -1,5 +1,5 @@
 """What deploy/ writes on the server: the bootstrap file, the Apache snippets and the systemd unit. (The installer's steps
-themselves: tests/test_cisco_apps.py.)"""
+themselves: tests/test_voice_apps.py.)"""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from ciscostm import config as config_mod
-from ciscostm.config import BOOTSTRAP, PAGE_SETTINGS
 from tests.test_cli import EXAMPLE
+from voicestm import config as config_mod
+from voicestm.config import BOOTSTRAP, PAGE_SETTINGS
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "deploy" / "install.sh"
@@ -34,7 +34,7 @@ def test_the_installers_bootstrap_file_has_only_bootstrap_settings(tmp_path):
     path.write_text(bootstrap_part("svc.example.net"), encoding="utf-8")
     cfg = config_mod.load(path)
     assert cfg.web.admin_base_url == "https://svc.example.net/stm"
-    assert cfg.database.path.as_posix() == "/var/lib/cisco-stm/cisco-stm.db"
+    assert cfg.database.path.as_posix() == "/var/lib/voice-stm/voice-stm.db"
     assert all(cfg.origins[k] == "default" for k in PAGE_SETTINGS) and cfg.notes == ()
 
 
@@ -50,7 +50,7 @@ def test_the_installer_writes_the_whole_example():
     assert "MARKER" not in script and "Fallbacks" not in script
     assert "\r\n" not in script and script.startswith("#!/usr/bin/env bash\n")
     assert "set -euo pipefail" in script and "--dry-run" in script
-    assert "setup-code" not in script and "runuser -u cisco-stm" in script
+    assert "setup-code" not in script and "runuser -u voice-stm" in script
     # No secret file at any point: nothing creates a secrets folder or writes a password.
     # (the only mentions: the local files a test checkout may hold, never copied, and the note telling to delete an
     # older version's folder, which is never read)
@@ -60,34 +60,34 @@ def test_the_installer_writes_the_whole_example():
 '''
     assert script.count(cleanup) == 1
     copied = (script.replace(cleanup, "").replace("--exclude=./secrets", "")
-              .replace("config.toml, secrets/, a cisco-stm.db", ""))
+              .replace("config.toml, secrets/, a voice-stm.db", ""))
     assert "secrets" not in copied and "ask-password" not in script and "cucm_password" not in script
 
 
-APACHE_FILES = ("cisco-stm.conf", "cisco-stm-ssl.conf")  # Cisco STM's snippets: the sites are cisco-apps'
+APACHE_FILES = ("voice-stm.conf", "voice-stm-ssl.conf")  # STM's snippets: the sites are voice-apps'
 
 
 def placed(text: str, host: str, site: str | None = None) -> str:
     """What install.sh's place() writes from a file of deploy/apache for this host: the example host
     svc.example.net becomes the host, and the sites' name svc (a word: svc.d/, svc-ssl.d...) the name
-    of cisco-apps' sites (cisco-apps-update --site: the host's first label). The host is held aside
+    of voice-apps' sites (voice-apps-update --site: the host's first label). The host is held aside
     meanwhile, since it holds the sites' name."""
     held = text.replace("svc.example.net", "\0")
     return re.sub(r"\bsvc\b", site or host.split(".", 1)[0], held).replace("\0", host)
 
 
-def test_the_installer_writes_its_snippets_in_the_folders_of_cisco_apps_sites():
+def test_the_installer_writes_its_snippets_in_the_folders_of_voice_apps_sites():
     script = INSTALL.read_text(encoding="utf-8")
     # What placed() does is what these lines of install.sh do.
     assert "\nEXAMPLE_HOST_RE='svc\\.example\\.net' " in script and "\nEXAMPLE_SITE_RE='\\bsvc\\b' " in script
     assert ('    sed -e "s/$EXAMPLE_HOST_RE/\\n/g" -e "s/$EXAMPLE_SITE_RE/$SITE/g" -e "s/\\n/$HOST/g" "$file" > "$new"\n'
             in script)
-    assert '    SITE=$("$CISCO_APPS" --site 2>/dev/null || true)\n' in script  # cisco-apps names its sites
-    for template, written in (("cisco-stm.conf", "$APACHE/$SITE.d/cisco-stm.conf"),
-                              ("cisco-stm-ssl.conf", "$APACHE/$SITE-ssl.d/cisco-stm-ssl.conf")):
+    assert '    SITE=$("$VOICE_APPS" --site 2>/dev/null || true)\n' in script  # voice-apps names its sites
+    for template, written in (("voice-stm.conf", "$APACHE/$SITE.d/voice-stm.conf"),
+                              ("voice-stm-ssl.conf", "$APACHE/$SITE-ssl.d/voice-stm-ssl.conf")):
         assert f'    place {template} "{written}"\n' in script
     assert script.count("\n    place ") == 2
-    # Apache's packages, modules and sites are cisco-apps': none of them here, nor a certificate.
+    # Apache's packages, modules and sites are voice-apps': none of them here, nor a certificate.
     for absent in ("a2enmod", "a2ensite", "a2dissite", "000-default", "sites-available", "sites-enabled",
                    "apache2 ssl-cert)", "ssl-cert-snakeoil", "openssl", "certificate()", "svc.conf"):
         assert absent not in script, absent
@@ -97,24 +97,24 @@ def test_the_installer_writes_its_snippets_in_the_folders_of_cisco_apps_sites():
     for name, text in files.items():
         assert "svc.example.net" in text and placed(text, "svc.example.net") == text, name  # the example: as is
         assert "svc" not in placed(text, "stm.example.org"), name
-    site = placed(files["cisco-stm.conf"], "stm.example.org")
-    ssl = placed(files["cisco-stm-ssl.conf"], "stm.example.org")
+    site = placed(files["voice-stm.conf"], "stm.example.org")
+    ssl = placed(files["voice-stm-ssl.conf"], "stm.example.org")
     assert '"https://stm.example.org/stm$1"' in site
-    assert "/etc/apache2/stm.d/cisco-stm.conf, in the folder of cisco-apps'\n# site stm " in site
-    assert "/etc/apache2/stm-ssl.d/cisco-stm-ssl.conf, in the folder of cisco-apps'\n# site stm-ssl," in ssl
+    assert "/etc/apache2/stm.d/voice-stm.conf, in the folder of voice-apps'\n# site stm " in site
+    assert "/etc/apache2/stm-ssl.d/voice-stm-ssl.conf, in the folder of voice-apps'\n# site stm-ssl," in ssl
     assert "web.admin_base_url must be\n# https://stm.example.org/stm\n" in ssl
     # A first label that holds the sites' example name: the host is written once, as it is.
-    other = placed(files["cisco-stm.conf"], "voice-svc.example.org")
-    assert '"https://voice-svc.example.org/stm$1"' in other and "/etc/apache2/voice-svc.d/cisco-stm.conf" in other
-    # Cisco STM's name for the host may be a ServerAlias of cisco-apps' sites, named after another one.
-    alias = placed(files["cisco-stm.conf"], "directories.example.org", site="svc2")
-    assert '"https://directories.example.org/stm$1"' in alias and "/etc/apache2/svc2.d/cisco-stm.conf" in alias
+    other = placed(files["voice-stm.conf"], "voice-svc.example.org")
+    assert '"https://voice-svc.example.org/stm$1"' in other and "/etc/apache2/voice-svc.d/voice-stm.conf" in other
+    # STM's name for the host may be a ServerAlias of voice-apps' sites, named after another one.
+    alias = placed(files["voice-stm.conf"], "directories.example.org", site="svc2")
+    assert '"https://directories.example.org/stm$1"' in alias and "/etc/apache2/svc2.d/voice-stm.conf" in alias
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="no bash here")
 def test_the_installers_sed_writes_what_placed_says(tmp_path):
     """The same, with install.sh's own lines run by bash (GNU sed: Debian's). SITE is the host's first
-    label, as cisco-apps names its sites (and as find_host() takes it in a dry run without cisco-apps)."""
+    label, as voice-apps names its sites (and as find_host() takes it in a dry run without voice-apps)."""
     script = INSTALL.read_text(encoding="utf-8").splitlines()
     lines = [line for line in script if line.startswith(("EXAMPLE_HOST_RE=", "EXAMPLE_SITE_RE="))]
     lines += [line.strip() for line in script if line.strip().startswith("SITE=${HOST")]  # find_host(), then place()
@@ -142,27 +142,27 @@ def test_the_installer_is_valid_bash():
 
 
 def test_the_systemd_unit():
-    unit = (ROOT / "deploy" / "systemd" / "cisco-stm.service").read_text(encoding="utf-8")
+    unit = (ROOT / "deploy" / "systemd" / "voice-stm.service").read_text(encoding="utf-8")
     assert "StateDirectoryMode=0700" in unit and "LoadCredential" not in unit  # no secret given to the service
     after = re.search(r"^After=(.*)$", unit, re.M).group(1).split()
-    assert "cisco-apps.service" in after and "Requires=cisco-apps" not in unit  # it starts without it, and the calls go on
+    assert "voice-apps.service" in after and "Requires=voice-apps" not in unit  # it starts without it, and the calls go on
     assert "RestartForceExitStatus" not in unit  # no setting needs a restart
 
 
-def test_the_login_cookie_is_let_through_to_cisco_stm_only_over_https():
-    """cisco-apps' site takes the login's cookie away from every request, except where an application says it uses it."""
-    ssl = (ROOT / "deploy" / "apache" / "cisco-stm-ssl.conf").read_text(encoding="utf-8")
+def test_the_login_cookie_is_let_through_to_voice_stm_only_over_https():
+    """voice-apps' site takes the login's cookie away from every request, except where an application says it uses it."""
+    ssl = (ROOT / "deploy" / "apache" / "voice-stm-ssl.conf").read_text(encoding="utf-8")
     block = re.search(r"\n<Location /stm/>\n(.*?)\n</Location>\n", ssl, re.S).group(1)
-    assert 'SetEnvIf Request_URI "^" cisco_apps_login' in block and ssl.count("cisco_apps_login") == 1
-    assert "cisco_apps_login" not in (ROOT / "deploy" / "apache" / "cisco-stm.conf").read_text(encoding="utf-8")
-    assert "__Host-" not in ssl  # Cisco STM has no cookie of its own
+    assert 'SetEnvIf Request_URI "^" voice_apps_login' in block and ssl.count("voice_apps_login") == 1
+    assert "voice_apps_login" not in (ROOT / "deploy" / "apache" / "voice-stm.conf").read_text(encoding="utf-8")
+    assert "__Host-" not in ssl  # STM has no cookie of its own
 
 
 def test_asterisk_does_not_need_the_login():
-    """The calls: Asterisk's own unit waits for neither cisco-apps nor Cisco STM's service."""
-    unit = (ROOT / "deploy" / "systemd" / "cisco-stm-asterisk.service").read_text(encoding="utf-8")
-    assert "cisco-apps" not in unit and "cisco-stm.service" not in unit
-    assert "cisco-stm --config /etc/cisco-stm/config.toml asterisk-config\n" in unit  # its first files
+    """The calls: Asterisk's own unit waits for neither voice-apps nor STM's service."""
+    unit = (ROOT / "deploy" / "systemd" / "voice-stm-asterisk.service").read_text(encoding="utf-8")
+    assert "voice-apps" not in unit and "voice-stm.service" not in unit
+    assert "voice-stm --config /etc/voice-stm/config.toml asterisk-config\n" in unit  # its first files
 
 
 def test_a_stalled_download_of_asterisk_ends_with_an_error():

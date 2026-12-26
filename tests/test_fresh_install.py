@@ -1,15 +1,15 @@
 """A fresh install's whole life, from the installer's bootstrap file to an administrator on the config page.
 
 1. deploy/install.sh writes the bootstrap file (config.example.toml, for the host); there is no database yet;
-2. serve() starts: the time zone and CUCM come from cisco-apps (a stand-in here), nobody typed anything for Cisco STM;
+2. serve() starts: the time zone and CUCM come from voice-apps (a stand-in here), nobody typed anything for STM;
 3. a page sends to the host's login page; logged in there, the administrator lands on "About", adds a trunk and changes a
    setting;
-4. "cisco-stm check", the installer's last step, says the login and Asterisk answer; "cisco-stm settings" where each
+4. "voice-stm check", the installer's last step, says the login and Asterisk answer; "voice-stm settings" where each
    setting comes from;
-5. started again while cisco-apps does not run: the trunks are read, with the settings cisco-apps last gave.
+5. started again while voice-apps does not run: the trunks are read, with the settings voice-apps last gave.
 
 serve() itself builds the service (uvicorn.Server is replaced by one that serves the app through a TestClient, as Apache
-would send it: /stm/ to /ui/, with X-Cisco-Stm-Https). Nothing reaches the network, and Asterisk is a stand-in."""
+would send it: /stm/ to /ui/, with X-Voice-Stm-Https). Nothing reaches the network, and Asterisk is a stand-in."""
 
 from __future__ import annotations
 
@@ -21,17 +21,17 @@ import time
 from datetime import date
 from pathlib import Path
 
-import ciscoapps_client
 import uvicorn
-from ciscoapps_client import COOKIE
-from ciscoapps_client.reading import read
-from ciscoapps_client.testing import PUBLISHER, FakeCiscoApps
+import voiceapps_client
 from starlette.testclient import TestClient
+from voiceapps_client import COOKIE
+from voiceapps_client.reading import read
+from voiceapps_client.testing import PUBLISHER, FakeVoiceApps
 
-from ciscostm import cli
-from ciscostm import server as server_module
-from ciscostm.asterisk import Asterisk, Live
-from ciscostm.config import PAGE_SETTINGS
+from voicestm import cli
+from voicestm import server as server_module
+from voicestm.asterisk import Asterisk, Live
+from voicestm.config import PAGE_SETTINGS
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "deploy" / "install.sh"
@@ -39,29 +39,29 @@ EXAMPLE = ROOT / "config.example.toml"
 HOST = "svc.example.test"  # install.sh --host svc.example.test
 SITE = f"https://{HOST}"  # what the browser opens
 BASE = f"{SITE}/stm"  # web.admin_base_url, as the installer writes it
-SOCKET = "/run/cisco-stm/http.sock"
+SOCKET = "/run/voice-stm/http.sock"
 ORIGIN = {"Origin": SITE}
-APACHE = {"X-Cisco-Stm-Https": "1", "X-Forwarded-For": "192.0.2.10"}  # what Apache's HTTPS site adds
+APACHE = {"X-Voice-Stm-Https": "1", "X-Forwarded-For": "192.0.2.10"}  # what Apache's HTTPS site adds
 TRUNK_PASSWORD = "Pr0vider-Pa55!"  # the provider's, typed on the trunk's page: never shown
 
 
 def installers_bootstrap(tmp_path: Path) -> tuple[Path, Path]:
     """The bootstrap file as install.sh's bootstrap_file() writes it for HOST: its first line, then config.example.toml,
-    with svc.example.net replaced by the host. Only the database's path is moved, from /var/lib/cisco-stm (the folder
+    with svc.example.net replaced by the host. Only the database's path is moved, from /var/lib/voice-stm (the folder
     state_dir() makes, 0700) to one here. Returns the file and the database's path (not created)."""
     script = INSTALL.read_text(encoding="utf-8")
     # What this function does is what these lines of install.sh do.
     assert r'''printf '# Written by deploy/install.sh on %s for %s.\n' "$(date +%Y-%m-%d)" "$HOST"''' in script
     assert r'''sed "s/svc\.example\.net/$HOST/g" "$CODE/config.example.toml"''' in script
-    assert 'install -d -m 700 -o cisco-stm -g cisco-stm "$STATE"' in script and "STATE=/var/lib/cisco-stm" in script
+    assert 'install -d -m 700 -o voice-stm -g voice-stm "$STATE"' in script and "STATE=/var/lib/voice-stm" in script
     text = f"# Written by deploy/install.sh on {date.today():%Y-%m-%d} for {HOST}.\n"
     text += EXAMPLE.read_text(encoding="utf-8").replace("svc.example.net", HOST)
-    state = tmp_path / "var-lib-cisco-stm"
+    state = tmp_path / "var-lib-voice-stm"
     state.mkdir()
     if os.name == "posix":
         state.chmod(0o700)
-    database = state / "cisco-stm.db"
-    written = 'path = "/var/lib/cisco-stm/cisco-stm.db"'
+    database = state / "voice-stm.db"
+    written = 'path = "/var/lib/voice-stm/voice-stm.db"'
     assert text.count(written) == 1
     text = text.replace(written, f'path = "{database.as_posix()}"')
     assert f'admin_base_url = "{BASE}"' in text and f'listen_socket = "{SOCKET}"' in text
@@ -92,10 +92,10 @@ def press(client, page, **typed):
 
 
 def ready(client) -> dict:
-    """/health, once the service has asked cisco-apps for its settings (its first job)."""
+    """/health, once the service has asked voice-apps for its settings (its first job)."""
     for _ in range(500):
         response = client.get("/health")
-        if response.json()["login (cisco-apps)"] != "not asked yet":
+        if response.json()["login (voice-apps)"] != "not asked yet":
             break
         time.sleep(0.01)
     return response.json()
@@ -103,12 +103,12 @@ def ready(client) -> dict:
 
 def test_a_fresh_install_from_the_installers_file_to_an_administrator_on_the_config_page(tmp_path, monkeypatch, capsys,
                                                                                          caplog):
-    monkeypatch.delenv("CISCO_STM_CONFIG", raising=False)
+    monkeypatch.delenv("VOICE_STM_CONFIG", raising=False)
     caplog.set_level(logging.DEBUG)
-    fake = FakeCiscoApps("cisco-stm", timezone="Europe/Paris")
-    for module in (cli, server_module, ciscoapps_client):  # wherever serve() and the commands make their client
-        if hasattr(module, "CiscoApps"):
-            monkeypatch.setattr(module, "CiscoApps", lambda key, *a, **k: fake.client())
+    fake = FakeVoiceApps("voice-stm", timezone="Europe/Paris")
+    for module in (cli, server_module, voiceapps_client):  # wherever serve() and the commands make their client
+        if hasattr(module, "VoiceApps"):
+            monkeypatch.setattr(module, "VoiceApps", lambda key, *a, **k: fake.client())
     monkeypatch.setattr(Asterisk, "refresh", lambda self: setattr(self, "live", Live(time.time())) or self.live)
     monkeypatch.setattr(Asterisk, "version", lambda self: "Asterisk 22.12.0")
     seen = []
@@ -123,11 +123,11 @@ def test_a_fresh_install_from_the_installers_file_to_an_administrator_on_the_con
     # ----- 2 and 3. the service, and its pages ----------------------------------------------------
     def first_day(client):
         health = ready(client)
-        assert health["ready"] is True and health["login (cisco-apps)"] == "answers" and health["asterisk"] == "running"
-        if os.name == "posix":  # it keeps passwords: Cisco STM's own user only
+        assert health["ready"] is True and health["login (voice-apps)"] == "answers" and health["asterisk"] == "running"
+        if os.name == "posix":  # it keeps passwords: STM's own user only
             assert stat.S_IMODE(database.stat().st_mode) == 0o600
         assert client.get("/ui/").headers["location"] == f"{BASE}/about"
-        assert client.get("/ui/about").headers["location"] == f"{SITE}/?app=cisco-stm"  # the host's login page
+        assert client.get("/ui/about").headers["location"] == f"{SITE}/?app=voice-stm"  # the host's login page
         client.cookies.set(COOKIE, fake.log_in("jdupont", "Jeanne Dupont"), domain=HOST, path="/")
         about = client.get("/ui/about")
         assert about.status_code == 200 and "jdupont" in read(about).root.text and "Trunks: none yet" in read(about).root.text
@@ -156,12 +156,12 @@ def test_a_fresh_install_from_the_installers_file_to_an_administrator_on_the_con
     assert re.search(r"sip.provider_port +5160 +database .*by jdupont\)", out)
     seen.append(out)
 
-    # ----- 5. started again, without cisco-apps --------------------------------------------------
+    # ----- 5. started again, without voice-apps --------------------------------------------------
     fake.down = True
 
-    def without_cisco_apps(client):
+    def without_voice_apps(client):
         health = ready(client)
-        assert health["ready"] is False and health["login (cisco-apps)"] == "does not answer"
+        assert health["ready"] is False and health["login (voice-apps)"] == "does not answer"
         state = states[-1]
         assert state.shared.timezone == "Europe/Paris" and state.current().sip.provider_port == 5160
         (trunk,) = state.asterisk.trunks.all()
@@ -171,7 +171,7 @@ def test_a_fresh_install_from_the_installers_file_to_an_administrator_on_the_con
     states = []
     real_create_app = server_module.create_app
     monkeypatch.setattr(server_module, "create_app", lambda state, **k: states.append(state) or real_create_app(state, **k))
-    served(monkeypatch, without_cisco_apps)
+    served(monkeypatch, without_voice_apps)
     assert cli.serve(cli.effective_config(config)) == 0
     assert states
 

@@ -1,16 +1,16 @@
-# Work on Cisco STM
+# Work on STM
 
-Cisco STM is a Python application (3.11 or later): Starlette and Jinja2 for the pages, SQLite for the data, Asterisk for
-the calls. To create an application of your own:
-[Create an application](https://github.com/darkponay/cisco-apps/blob/main/docs/developers/README.md).
+STM is a Python application (3.11 or later): Starlette and Jinja2 for the pages, SQLite for the data, Asterisk for the
+calls. To create an application of your own:
+[Create an application](https://github.com/darkponay/voice-apps/blob/main/docs/developers/README.md).
 
 ## Run the tests
 
-From the repository's folder, with a clone of Cisco Apps next to it:
+From the repository's folder, with a clone of Voice Apps next to it:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e ../cisco-apps/client   # Cisco Apps' library, from its clone
+.venv/bin/pip install -e ../voice-apps/client   # Voice Apps' library, from its clone
 .venv/bin/pip install -e '.[test]'
 .venv/bin/pytest
 ```
@@ -29,17 +29,16 @@ On Windows, the same with `.venv\Scripts\` in place of `.venv/bin/`.
 ## The code
 
 The pages follow
-[Cisco Apps' rules for pages](https://github.com/darkponay/cisco-apps/blob/main/docs/developers/pages.md), and the
-installation [its contract](https://github.com/darkponay/cisco-apps/blob/main/docs/developers/contract.md).
+[Voice Apps' rules for pages](https://github.com/darkponay/voice-apps/blob/main/docs/developers/pages.md), and the
+installation [its contract](https://github.com/darkponay/voice-apps/blob/main/docs/developers/contract.md).
 
-What every application has in common is Cisco Apps' library, `ciscoapps_client`: the login, the look of the pages, their
-templates, the lists, the forms and the words of CUCM. Cisco STM only describes its own fields, columns, buttons and
-messages. A change of the look belongs in the library.
+What every application has in common is Voice Apps' library, `voiceapps_client`: the login, the look of the pages, their
+templates, the lists, the forms and the words of CUCM. STM only describes its own fields, columns, buttons and messages.
+A change of the look belongs in the library.
 
-The installer is nearly the same code in Cisco PDM, Cisco UMB, Cisco PRC, Cisco CLM and Cisco STM: a correction made in
-one belongs in the others too.
+The installer is nearly the same code in PDM, UMB, PRC, CLM and STM: a correction made in one belongs in the others too.
 
-| File in `src/ciscostm/` | What it does |
+| File in `src/voicestm/` | What it does |
 |---|---|
 | `config.py` | the configuration file, the settings of the pages with their defaults and limits |
 | `store.py` | the database: settings, passwords, trunks |
@@ -64,24 +63,24 @@ Rules to keep:
 
 ## Install by hand
 
-To try a version that is not published, on a server with Cisco Apps, as root, from a copy of the repository:
+To try a version that is not published, on a server with Voice Apps, as root, from a copy of the repository:
 
-- `cisco-apps-install --folder /root/cisco-stm`: the same as from a link, with the copy of the previous version and the
+- `voice-apps-install --folder /root/voice-stm`: the same as from a link, with the copy of the previous version and the
   way back.
 - `bash deploy/install.sh`: the installer alone, without them.
 
 | Option of `deploy/install.sh` | What it does |
 |---|---|
 | `--dry-run` | says what each step would do, and changes nothing. Any user may run it |
-| `--host NAME` | another name for the server than Cisco Apps', at the first installation only |
+| `--host NAME` | another name for the server than Voice Apps', at the first installation only |
 | `--repo URL` | where to take the code when the script runs alone, outside a copy of the repository |
 
-In a terminal, it asks before it replaces an Apache file or a product file that differs, and before it cuts calls. Cisco
+In a terminal, it asks before it replaces an Apache file or a product file that differs, and before it cuts calls. Voice
 Apps runs it without one: it then takes the default answers.
 
 ## Check with a real Asterisk
 
-On a Debian 13 with the build packages that Cisco Apps installs. The first step fetches Asterisk's source; the calls of
+On a Debian 13 with the build packages that Voice Apps installs. The first step fetches Asterisk's source; the calls of
 the tests never leave the computer.
 
 1. Compile Asterisk in a folder of your own: `bash deploy/build-asterisk.sh PREFIX`. PREFIX, and FOLDER below, are full

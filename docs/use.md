@@ -1,11 +1,11 @@
-# Use Cisco STM
+# Use STM
 
 The pages, what you do with them, then the commands of the server. The first settings are in [Set up](setup.md#first-setup).
 
 ## The pages
 
-Open `https://svc.example.net/stm/`, or choose "Cisco SIP Trunk Manager" in **Navigation**, then **Go**. The login is
-[the one of every application of the server](https://github.com/darkponay/cisco-apps/blob/main/docs/use.md#the-login).
+Open `https://svc.example.net/stm/`, or choose "SIP Trunk Manager" in **Navigation**, then **Go**. The login is
+[the one of every application of the server](https://github.com/darkponay/voice-apps/blob/main/docs/use.md#the-login).
 The pages look and work like CUCM's own administration pages, in English. Each page has its help: **Help > This Page**.
 
 | Menu | What it is for |
@@ -64,8 +64,8 @@ when your changes are done."
 
 ## Add the trunk in CUCM
 
-Cisco STM changes nothing in CUCM. Once a trunk is saved, the bottom of its page, "To Set in Cisco Unified CM
-Administration", gives the values to type there:
+STM changes nothing in CUCM. Once a trunk is saved, the bottom of its page, "To Set in Cisco Unified CM Administration",
+gives the values to type there:
 
 1. **System > Security > SIP Trunk Security Profile**: a profile for this trunk, "Non Secure". Its **Incoming Port** is
    the trunk's CUCM port. This is how the provider's calls reach this trunk of CUCM and no other.
@@ -116,8 +116,8 @@ A number has four forms. Those of +33 1 23 45 67 89, for a trunk in France:
 
 - **Numbers Sent to CUCM**, on **System > SIP Settings**, is the form of incoming calls, for every trunk.
 - **Numbers Sent to the Provider**, on a trunk's page, is the form of its outgoing calls.
-- CUCM and the provider may send any of the four forms: Cisco STM recognizes them with the trunk's country code and its
-  two prefixes. Numbers of 6 digits or less are never rewritten.
+- CUCM and the provider may send any of the four forms: STM recognizes them with the trunk's country code and its two
+  prefixes. Numbers of 6 digits or less are never rewritten.
 
 If the wrong number is called or shown, change **Called Number Read From** or **Caller's Number Sent In**:
 [The numbers are wrong](troubleshoot.md#the-numbers-are-wrong).
@@ -149,31 +149,31 @@ services.
 
 ## Follow the trunks
 
-**Device > Trunk** shows the status of each trunk and its calls in progress. Cisco STM reads them from Asterisk every
-15 seconds; open the page again to see the new ones. What each status means, and what to do:
+**Device > Trunk** shows the status of each trunk and its calls in progress. STM reads them from Asterisk every 15
+seconds; open the page again to see the new ones. What each status means, and what to do:
 [The status of a trunk](troubleshoot.md#the-status-of-a-trunk).
 
-For a monitoring system, on the server: `sudo -u cisco-stm cisco-stm trunks` ends with 1 when a trunk needs attention,
+For a monitoring system, on the server: `sudo -u voice-stm voice-stm trunks` ends with 1 when a trunk needs attention,
 and with 0 when all is well.
 
 ## Commands
 
-Run them on the server as the user `cisco-stm`. As root, they refuse: a file of the database that belongs to root could
+Run them on the server as the user `voice-stm`. As root, they refuse: a file of the database that belongs to root could
 stop the service.
 
 ```bash
-sudo -u cisco-stm cisco-stm check
+sudo -u voice-stm voice-stm check
 ```
 
-An alias makes it shorter: `alias cisco-stm='sudo -u cisco-stm cisco-stm'`
+An alias makes it shorter: `alias voice-stm='sudo -u voice-stm voice-stm'`
 
 | Command | What it does |
 |---|---|
-| `cisco-stm check` | tests the login (Cisco Apps), the database and Asterisk; ends with 1 when the login or Asterisk does not answer |
-| `cisco-stm trunks` | lists the trunks: their name, their CUCM port and their status; ends with 1 when one needs a look |
-| `cisco-stm settings` | lists every setting, its value and where it comes from. It never prints a password |
-| `cisco-stm asterisk-config` | writes Asterisk's first files: Asterisk's systemd unit runs it |
-| `cisco-stm serve` | the service itself: systemd runs it |
+| `voice-stm check` | tests the login (Voice Apps), the database and Asterisk; ends with 1 when the login or Asterisk does not answer |
+| `voice-stm trunks` | lists the trunks: their name, their CUCM port and their status; ends with 1 when one needs a look |
+| `voice-stm settings` | lists every setting, its value and where it comes from. It never prints a password |
+| `voice-stm asterisk-config` | writes Asterisk's first files: Asterisk's systemd unit runs it |
+| `voice-stm serve` | the service itself: systemd runs it |
 
 - `-c FILE`, before the command, names another configuration file, and `-v` shows more messages.
 - A command ends with 2 when the configuration file or the database cannot be used. It says why.
