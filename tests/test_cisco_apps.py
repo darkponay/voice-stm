@@ -1,4 +1,4 @@
-"""Cisco STM on a host set up by cisco-apps (cisco-apps' README.md, "For applications"): what
+"""Cisco STM on a host set up by cisco-apps (cisco-apps' docs/developers/contract.md): what
 deploy/install.sh relies on and does (its steps run by bash, from the script itself), Cisco STM's two
 Apache snippets in the folders of cisco-apps' sites, its product file (the shared login), and
 CUCM's images, which cisco-apps provides and Apache serves (web/theme.py: the ones the pages use).
@@ -28,11 +28,12 @@ INSTALL = ROOT / "deploy" / "install.sh"
 APACHE_DIR = ROOT / "deploy" / "apache"
 PRODUCT_FILE = ROOT / "deploy" / "cisco-apps" / "cisco-stm.toml"
 WEB = ROOT / "src" / "ciscostm" / "web"
+DOCUMENTS = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
 BASH = shutil.which("bash")
 needs_bash = pytest.mark.skipif(BASH is None, reason="no bash here")
 
-# What cisco-apps provides at level 1 in /var/www/cisco-apps/cucm/ (its README.md, "CUCM's images"; its
-# bin/cisco-apps-update, CUCM_IMAGES). A page that needs another image needs the cisco-apps level that
+# What cisco-apps provides at level 1 in /var/www/cisco-apps/cucm/ (its docs/developers/contract.md, "CUCM's
+# images"; its bin/cisco-apps-update, CUCM_IMAGES). A page that needs another image needs the cisco-apps level that
 # adds it: add that level's names here, and raise CISCO_APPS_LEVEL in deploy/install.sh.
 CISCO_APPS_IMAGES = {
     1: frozenset({
@@ -132,7 +133,7 @@ def test_without_cisco_apps_the_installer_stops_before_any_change(tmp_path):
     result = installer(tmp_path, "cisco_apps; echo SITE=$SITE", cisco_apps=False)
     assert result.returncode == 1 and "SITE=" not in result.stdout
     assert result.stderr.strip().endswith('error: install or upgrade cisco-apps (level 7) first: it is not installed '
-                                          'here (cisco-apps\' README.md, "Install on Debian 13")')
+                                          'here (cisco-apps\' docs/setup.md, "Install")')
     # A dry run says so and goes on: the sites are then taken as the host's first label (find_host).
     result = installer(tmp_path, "cisco_apps; echo SITE=$SITE.", cisco_apps=False, DRY_RUN="1")
     assert result.returncode == 0, result.stderr
@@ -148,7 +149,7 @@ def test_an_older_cisco_apps_must_be_upgraded_first(tmp_path):
         assert result.returncode == 1 and "SITE=" not in result.stdout, level
         assert result.stderr.strip().endswith(
             "error: install or upgrade cisco-apps (level 7) first: Cisco STM needs its level 7 or later, not "
-            f'cisco-apps 1.1.0 (level {level}) (cisco-apps\' README.md, "Upgrade")'), level
+            f'cisco-apps 1.1.0 (level {level}) (cisco-apps\' docs/setup.md, "Upgrade")'), level
     result = installer(tmp_path, "cisco_apps; echo SITE=$SITE.", env={"FAKE_LEVEL": "6"}, DRY_RUN="1")
     assert result.returncode == 0, result.stderr
     assert "WARNING: install or upgrade cisco-apps (level 7) first: Cisco STM needs its level 7 or later" in (
@@ -335,21 +336,27 @@ def test_run_from_its_own_folder_the_installer_uses_the_code_where_it_is(tmp_pat
     assert (tmp_path / "opt/cisco-stm/src/.git").is_dir() and not (tmp_path / "opt/cisco-stm/src.new").exists()
 
 
-def test_the_readme_installs_and_upgrades_from_cisco_apps_administration():
+def test_the_documentation_installs_and_upgrades_from_cisco_apps_administration():
     """The repository's link, pasted in Software Upgrades > Install/Upgrade: cisco-apps fetches the code and installs
     it, and gives the host's name, the login, the administrators, CUCM's settings and the time zone."""
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    setup = (ROOT / "docs" / "setup.md").read_text(encoding="utf-8")
     link = "https://github.com/darkponay/cisco-stm"
     assert f'REPO_URL="{link}.git"' in script_lines()  # the installer's default, run alone
-    install = readme[readme.index("\n## Install\n"):readme.index("\n### First setup\n")]
-    assert "https://github.com/darkponay/cisco-apps, version 1.2.0 or later" in install
-    assert f"\n   `{link}`\n" in install and "`bash deploy/install.sh`" in install
-    upgrade = readme[readme.index("\n### Upgrade\n"):readme.index("\n### Uninstall\n")]
+    before = setup[setup.index("\n## Before you begin\n"):setup.index("\n## Install\n")]
+    assert "https://github.com/darkponay/cisco-apps, version 1.2.0 or later" in before
+    install = setup[setup.index("\n## Install\n"):setup.index("\n## First setup\n")]
+    assert f"\n   `{link}`\n" in install
+    upgrade = setup[setup.index("\n## Upgrade\n"):setup.index("\n## Uninstall\n")]
     for part in (install, upgrade):
         assert "**Software Upgrades > Install/Upgrade**" in part and f"`cisco-apps-install {link}`" in part
+    develop = (ROOT / "docs" / "develop.md").read_text(encoding="utf-8")
+    assert "`bash deploy/install.sh`" in develop  # by hand: for development only
+    assert "bash deploy/install.sh" not in setup
     # Nothing to copy, to fetch or to install by hand.
-    for absent in ("git clone", "git -C", " archive ", "ssh ", "apt-get", "/home/", "setup code"):
-        assert absent not in readme, absent
+    for path in DOCUMENTS:
+        text = path.read_text(encoding="utf-8")
+        for absent in ("git clone", "git -C", " archive ", "ssh ", "apt-get", "/home/", "setup code"):
+            assert absent not in text, (path.name, absent)
 
 
 # ----- Apache: Cisco STM's two snippets, in the folders of cisco-apps' sites ------------------------------
@@ -569,7 +576,7 @@ def test_apache_serves_cisco_apps_copy_of_cucms_images_where_the_pages_name_them
 
 
 def test_no_variant_on_a_site_of_its_own_is_left():
-    texts = [path.read_text(encoding="utf-8") for path in (*APACHE_DIR.iterdir(), INSTALL, ROOT / "README.md")]
+    texts = [path.read_text(encoding="utf-8") for path in (*APACHE_DIR.iterdir(), INSTALL, *DOCUMENTS)]
     for text in texts:
         assert "site of its own" not in text and "name of its own" not in text
         assert "directories.example.net" not in text

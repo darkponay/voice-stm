@@ -354,8 +354,8 @@ class TrunkPages(EntryPages):
             live = await asyncio.to_thread(asterisk.refresh)
             return self._confirm(session, title="Apply Config", path=f"{PATH}/apply", button="Apply Config", cancel=where,
                                  hidden={"confirm": "1", "back": back},
-                                 question="A port or an address changed: Asterisk must start again. The calls in progress on "
-                                          "every trunk will be cut.",
+                                 question="A port, an address or the transport to CUCM changed: Asterisk must start again. The "
+                                          "calls in progress on every trunk will be cut.",
                                  facts=[("Calls in Progress", str(sum(live.calls.values())), "")])
         by = session.userid
 

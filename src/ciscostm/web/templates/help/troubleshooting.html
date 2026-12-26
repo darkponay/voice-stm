@@ -1,0 +1,70 @@
+<h2>Troubleshooting</h2>
+<p>Look first at the trunk's status, on Device > Trunk: it says which side does not work, the provider's or CUCM's. After each
+correction: Save, <b>Apply Config</b>, then a new call.</p>
+
+<h3>The trunk</h3>
+<dl>
+  <dt>"Refused by the provider"</dt>
+  <dd>The user name, the authentication name, the password or the SIP domain is wrong, or the provider's account is not open yet.
+    Compare them with the provider's data, and type the password again. The next try may come 5 to 10 minutes after the refusal,
+    so that the provider does not ban this server. If they are right, the provider may not have answered at all (Asterisk says
+    the same): do as for the next one.</dd>
+  <dt>"Not registered: the provider does not answer", "The provider does not answer"</dt>
+  <dd>Check the server, the port and the transport, and that the firewall lets this server reach the provider. It is tried again
+    every minute.</dd>
+  <dt>"CUCM does not answer on this trunk's port"</dt>
+  <dd>Compare CUCM with "To Set in Cisco Unified CM Administration", at the bottom of the trunk's page: the incoming port of the
+    security profile, the SIP trunk's address, port and transport. Reset the SIP trunk in CUCM after a change.</dd>
+  <dt>"No CUCM node is set"</dt>
+  <dd>Type the addresses of the CUCM nodes on System > <a href="{{ help_url }}/sip-settings">SIP Settings</a>.</dd>
+  <dt>"Asterisk is not running", or another line about Asterisk instead of the status</dt>
+  <dd>No call passes, on any trunk. Open the page again in a minute; if it still says so, it must be looked at on the
+    server.</dd>
+</dl>
+<p>The other statuses: <a href="{{ help_url }}/trunks">Trunk</a>.</p>
+
+<h3>The calls</h3>
+<dl>
+  <dt>No incoming call arrives, and the trunk is registered</dt>
+  <dd>The calls come from an address that is not the one of the provider's server: they are refused. Ask the provider for its
+    addresses, and type them in Provider Addresses.</dd>
+  <dt>Incoming calls reach CUCM with the wrong number called</dt>
+  <dd>If it is the trunk's user name, choose the To header in Called Number Read From. If only its form is wrong, change Numbers
+    Sent to CUCM on System > SIP Settings.</dd>
+  <dt>An outgoing call is refused</dt>
+  <dd>The trunk already has its Maximum Calls, the number is of another country and Allow International Calls is No, or it begins
+    with a blocked prefix. A national number that CUCM sends without its prefix is taken for a number of another country.</dd>
+  <dt>911, 999 or another emergency number is refused</dt>
+  <dd>Add it to Emergency Numbers on System > SIP Settings: the list holds France's at first. Never test it by calling the
+    emergency services.</dd>
+  <dt>The person called sees another number than the caller's</dt>
+  <dd>The main number: CUCM sent a number that is not one of the trunk's. Add it to Other Numbers, or make CUCM send the full
+    external number. Another number, or none: try another choice of Caller's Number Sent In.</dd>
+  <dt>One side hears nothing, or both</dt>
+  <dd>The firewall must let the media ports through, between this server and the provider, and between this server and the phones.
+    Behind NAT, check Public Address on System > SIP Settings.</dd>
+  <dt>The call ends as soon as it is answered</dt>
+  <dd>The two sides have no codec in common: check G.711 in Codecs, and allow it in CUCM's region.</dd>
+</dl>
+
+<h3>The pages</h3>
+<dl>
+  <dt>"What is saved is not in service yet"</dt>
+  <dd>Click Apply Config, on the trunks' list or on SIP Settings.</dd>
+  <dt>Apply Config fails: "The previous configuration is back in service"</dt>
+  <dd>Asterisk refused a value. The calls go on as before, and what you saved stays saved. The message names the trunk: trunk-3 is
+    the one whose page has an address that ends with /trunks/3. Correct it, or set its Enabled to No, then Apply Config.</dd>
+  <dt>"The common login of this server does not answer"</dt>
+  <dd>The pages cannot be opened, and the calls go on. See <a href="{{ help_url }}/login">Login and Sessions</a>.</dd>
+</dl>
+
+<h3>What needs the server</h3>
+<p>What needs the server itself (its commands, its logs, an installation that fails) is in
+<code>docs/troubleshoot.md</code>, in the repository of Cisco STM (<code>https://github.com/darkponay/cisco-stm</code>).</p>
+
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="{{ help_url }}/trunks">Trunk</a></li>
+  <li><a href="{{ help_url }}/sip-settings">SIP Settings</a></li>
+  <li><a href="{{ help_url }}/login">Login and Sessions</a></li>
+</ul>

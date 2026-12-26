@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Install or update Cisco STM on Debian 13, on a host set up by cisco-apps. cisco-apps runs it, from Cisco
-# Apps Administration (Software Upgrades > Install/Upgrade) or its command cisco-apps-install (README.md,
+# Apps Administration (Software Upgrades > Install/Upgrade) or its command cisco-apps-install (docs/setup.md,
 # "Install"). By hand, for development, as root, from a copy of the repository:
 #
 #   bash deploy/install.sh [--dry-run] [--host svc.example.net] [--repo URL]
 #
-# cisco-apps comes first, at level 7 or later (its README.md, "Install on Debian 13"): it installs every
+# cisco-apps comes first, at level 7 or later (its docs/setup.md, "Install"): it installs every
 # Debian package Cisco STM needs (Python, git, Apache...), Apache's modules, the host's two sites, CUCM's
 # images, and the host's login page, https://<host>/, which every application shares. This script checks it
 # (cisco-apps-update --require) and installs no package itself, then adds only Cisco STM's own pieces: its
@@ -46,11 +46,11 @@ UNIT=/etc/systemd/system/cisco-stm.service
 ASTERISK=$PREFIX/asterisk
 ASTERISK_UNIT=/etc/systemd/system/cisco-stm-asterisk.service
 APACHE=/etc/apache2
-# cisco-apps, the host's foundation, and the level of it Cisco STM relies on (cisco-apps' README.md,
-# "For applications"): level 7, the shared login (level 6) and the library with the pages' common parts;
-# from level 5, Cisco STM's preset and the Debian packages that compile Asterisk; from level 3, git (to
-# clone and pull this repository), ca-certificates (HTTPS to GitHub, PyPI and asterisk.org), curl and
-# sudo (the README's "sudo -u cisco-stm cisco-stm ...").
+# cisco-apps, the host's foundation, and the level of it Cisco STM relies on (cisco-apps'
+# docs/developers/contract.md, "Levels"): level 7, the shared login (level 6) and the library with the
+# pages' common parts; from level 5, Cisco STM's preset and the Debian packages that compile Asterisk;
+# from level 3, git (to clone and pull this repository), ca-certificates (HTTPS to GitHub, PyPI and
+# asterisk.org), curl and sudo (the documentation's "sudo -u cisco-stm cisco-stm ...").
 CISCO_APPS=/usr/local/sbin/cisco-apps-update
 CISCO_APPS_LEVEL=7
 CISCO_APPS_CLIENT=/opt/cisco-apps/src/client   # the library, installed in Cisco STM's own environment
@@ -168,8 +168,8 @@ cisco_apps() {
     say "cisco-apps, the host's foundation (the Debian packages, Apache and its sites, CUCM's images): level $CISCO_APPS_LEVEL or later"
     local first="install or upgrade cisco-apps (level $CISCO_APPS_LEVEL) first"
     if [ ! -x "$CISCO_APPS" ]; then
-        [ "$DRY_RUN" = 1 ] || die "$first: it is not installed here (cisco-apps' README.md, \"Install on Debian 13\")"
-        warn "$CISCO_APPS is not there: $first (cisco-apps' README.md, \"Install on Debian 13\")"
+        [ "$DRY_RUN" = 1 ] || die "$first: it is not installed here (cisco-apps' docs/setup.md, \"Install\")"
+        warn "$CISCO_APPS is not there: $first (cisco-apps' docs/setup.md, \"Install\")"
         note "without --dry-run: it stops here"
         return
     fi
@@ -179,7 +179,7 @@ cisco_apps() {
         note "${version:-cisco-apps}: installed"
     else
         older="$first: Cisco STM needs its level $CISCO_APPS_LEVEL or later, not ${version:-an older cisco-apps}"
-        older="$older (cisco-apps' README.md, \"Upgrade\")"
+        older="$older (cisco-apps' docs/setup.md, \"Upgrade\")"
         [ "$DRY_RUN" = 1 ] || die "$older"
         warn "$older"
         note "without --dry-run: it stops here"

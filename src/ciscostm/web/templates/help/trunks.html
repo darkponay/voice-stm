@@ -7,7 +7,8 @@ it. The other values come from the provider's documentation or its control panel
   <dt>Registered, In service</dt>
   <dd>The provider accepted this server, and CUCM answers on the trunk's port.</dd>
   <dt>Refused by the provider</dt>
-  <dd>The user name, the authentication name or the password is wrong.</dd>
+  <dd>The user name, the authentication name or the password is wrong, or the provider did not answer at all: Asterisk says
+    the same in both cases.</dd>
   <dt>Not registered, The provider does not answer</dt>
   <dd>Check the server, the port and the transport, and that the firewall lets this server reach it.</dd>
   <dt>CUCM does not answer on this trunk's port</dt>
@@ -74,5 +75,6 @@ changes nothing in CUCM.</p>
 <h3>Related Topics</h3>
 <ul>
   <li><a href="{{ help_url }}/sip-settings">SIP Settings</a></li>
+  <li><a href="{{ help_url }}/troubleshooting">Troubleshooting</a></li>
   <li><a href="{{ help_url }}/overview">Cisco STM Administration Overview</a></li>
 </ul>
