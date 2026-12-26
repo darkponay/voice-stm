@@ -11,14 +11,15 @@ import threading
 import time
 
 import pytest
+from ciscoapps_client import texts
 
 from ciscostm import generator
 from ciscostm.asterisk import Asterisk, AsteriskError, Cli, Live, parse_contacts, parse_groups, parse_registrations
 from ciscostm.config import SipConfig
 from ciscostm.store import Store
 from ciscostm.trunks import BY_IP, Trunk, TrunkError, Trunks, check, new_trunk
-from tests.test_settings_web import form_of
-from tests.test_web import BASE, ORIGIN, login, web  # noqa: F401 (the fixture)
+from ciscostm.web import trunks as pages
+from tests.test_web import BASE, ORIGIN, add_trunk, csrf_of, login, press, session_of, show, web  # noqa: F401 (the fixture)
 
 SECRET = "Pr0vider;pass"
 SIP = SipConfig(gateway_ip="192.0.2.10", cucm_nodes=("192.0.2.11", "192.0.2.12"))
@@ -323,111 +324,301 @@ def site(web, monkeypatch, caplog):  # noqa: F811
     assert not [r for r in caplog.get_records("call") if SECRET in r.getMessage() + (r.exc_text or "")]
 
 
-def add(client, **changes):
-    shown = client.get("/ui/trunks/new?provider=generic")
-    data = {**form_of(shown), "name": "Provider A", "username": "33100000000", "password": SECRET,
-            "server": "sip.example.net", "main-number": "+33 1 23 45 67 89", **changes}
-    return client.post("/ui/trunks/new", data=data, headers=ORIGIN)
+def add(client, **typed):
+    return add_trunk(client, password=typed.pop("password", SECRET), **typed)
 
 
-def apply(client, **more):
-    form = re.search(r'id="applyform">.*?</form>', client.get("/ui/trunks").text, re.S).group(0)
-    return client.post("/ui/trunks/apply", data={**dict(re.findall(r'name="(\w+)" value="([^"]*)"', form)), **more},
-                       headers=ORIGIN)
+def apply(client):
+    return press(client, show(client, "/trunks"), "Apply Config")
 
 
 def test_add_apply_change_and_delete_a_trunk(site):
     client, state = site
-    assert "No trunk yet." in client.get("/ui/trunks").text
-    assert "OVHcloud" in client.get("/ui/trunks/new").text
-    added = add(client)
-    assert added.status_code == 303 and added.headers["location"] == f"{BASE}/trunks/1", added.text[-3000:]
-    page = client.get("/ui/trunks/1").text
-    assert "Add successful" in page and "Not applied yet" in page and "To Set in Cisco Unified CM Administration" in page
-    assert "+33123456789" in page and "STM-Provider-A" in page
-    assert apply(client).status_code == 303
-    page = client.get("/ui/trunks").text
-    assert "The configuration is in service." in page and "Not applied yet" not in page
-    assert "Nothing to apply" in (apply(client), client.get("/ui/trunks").text)[1]
-    data = {**form_of(client.get("/ui/trunks/1")), "max-calls": "7"}
-    assert client.post("/ui/trunks/1/save", data=data, headers=ORIGIN).status_code == 303
-    assert Trunks(state.store).get(1).max_calls == 7 and Trunks(state.store).password(1) == SECRET
-    old = client.post("/ui/trunks/1/save", data=data, headers=ORIGIN)
-    assert old.status_code in (303, 409)  # the page's form was used once already: nothing saved twice
-    form = form_of(client.get("/ui/trunks/1"))
-    asked = client.post("/ui/trunks/1/delete", data=form, headers=ORIGIN)
-    assert asked.status_code == 200 and "permanently delete" in asked.text and Trunks(state.store).get(1)
-    confirm = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', asked.text))
-    assert client.post("/ui/trunks/1/delete", data=confirm, headers=ORIGIN).status_code == 303
-    assert Trunks(state.store).all() == [] and Trunks(state.store).password(1) == ""
+    trunks = Trunks(state.store)
+    state.store.set_settings({"sip.cucm_nodes": ["192.0.2.11"]}, by="bjones")
+    assert show(client, "/trunks").empty == "No trunk yet."
+    page = add(client)
+    assert page.url.endswith("/ui/trunks/1") and page.title == "Trunk Configuration"
+    assert page.status == [("info", texts.ADDED), ("warning", pages.TO_APPLY)]
+    assert page.toolbar == page.bottom == ["Save", "Delete", "Copy", "Apply Config", "Add New"]
+    assert page.values["SIP Trunk Status"].endswith("Not applied yet") and page.values["Main Number"] == "+33123456789"
+    assert "STM-Provider-A" in page.groups["To Set in Cisco Unified CM Administration"].text
+    assert apply(client).status == [("info", pages.APPLY_SENT), ("info", pages.APPLIED)]
+    assert "Not applied yet" not in show(client, "/trunks/1").values["SIP Trunk Status"]
+    assert apply(client).status == [("info", pages.NOTHING_TO_APPLY)]
+    # A change, sent twice: done once.
+    page = show(client, "/trunks/1")
+    assert press(client, page, "Save", max_calls="7").status[0] == ("info", texts.UPDATED)
+    assert trunks.get(1).max_calls == 7 and trunks.password(1) == SECRET
+    assert ("warning", texts.FORM_USED) in press(client, page, "Save", max_calls="8").status
+    assert trunks.get(1).max_calls == 7
+    # Delete asks first, and says what is lost.
+    asked = press(client, show(client, "/trunks/1"), "Delete")
+    assert asked.toolbar == asked.bottom == ["Delete", "Cancel"] and asked.values["Name"] == "Provider A"
+    assert asked.status == [("warning", texts.delete_one("Trunk")), *pages.LOST] and trunks.get(1)
+    assert press(client, asked, "Cancel").url.endswith("/ui/trunks/1") and trunks.get(1)
+    done = press(client, asked, "Delete")
+    assert done.status[0] == ("info", texts.DELETED) and done.title == "Find and List Trunks"
+    assert trunks.all() == [] and trunks.password(1) == ""
+
+
+def test_the_provider_is_chosen_first(site):
+    client, _ = site
+    page = show(client, "/trunks/new")
+    assert page.title == "Add a New Trunk" and page.toolbar == ["Next"] and page.focus == "provider"
+    refused = press(client, page, "Next")
+    assert refused.problems == {"provider": texts.required("Provider")} and refused.status[0][0] == "error"
+    page = press(client, page, "Next", provider="ovh")
+    assert page.title == "Trunk Configuration" and page.focus == "name" and page.toolbar == page.bottom == ["Save"]
+    assert page.values["Provider"] == "OVHcloud" and page.values["Server"] == "siptrunk.ovh.net"
+    assert page.values["Numbers Sent to the Provider"] == "0033123456789"
+    assert press(client, page, "Save", name="OVH").values["Provider"] == "OVHcloud"  # refused: still this provider
+    assert "Choose one" in show(client, "/trunks/new", provider="nobody").problems["provider"]
+
+
+def test_a_copy_has_every_value_but_the_name_the_password_and_the_port(site):
+    client, state = site
+    add(client, max_calls="7", codecs=["g722"], blocked_prefixes="33899", allow_international="1")
+    page = press(client, show(client, "/trunks/1"), "Copy")
+    assert page.status[0][0] == "info" and "copy of “Provider A”" in page.status[0][1] and page.focus == "name"
+    assert page.values["Name"] == page.values["CUCM Port"] == page.values["Password"] == ""
+    refused = press(client, page, "Save", name="Provider B")
+    assert refused.problems == {"password": texts.required("Password")}
+    press(client, page := show(client, "/trunks/1/copy"), "Save", name="Provider B", password="An0ther",
+          password_confirm="An0ther")
+    first, second = Trunks(state.store).get(1), Trunks(state.store).get(2)
+    assert dataclasses.replace(second, id=1, name=first.name, cucm_port=first.cucm_port, set_at=first.set_at) == first
+    assert second.cucm_port == 5072 and Trunks(state.store).password(1) == SECRET
+    assert show(client, "/trunks/99/copy").status_code == 404
+
+
+def test_what_does_not_change_is_not_saved(site):
+    client, state = site
+    add(client)
+    before = Trunks(state.store).get(1)
+    assert press(client, show(client, "/trunks/1"), "Save").status[0] == ("info", texts.NO_CHANGE)
+    assert Trunks(state.store).get(1) == before  # its date too
+    # The same password typed again is a change: nobody can see that it is the same.
+    page = press(client, show(client, "/trunks/1"), "Save", password=SECRET, password_confirm=SECRET)
+    assert page.status[0] == ("info", texts.UPDATED)
 
 
 def test_a_password_never_follows_another_server(site):
     client, state = site
     add(client)
-    data = {**form_of(client.get("/ui/trunks/1")), "server": "sip.example.org"}
-    refused = client.post("/ui/trunks/1/save", data=data, headers=ORIGIN)
-    assert refused.status_code == 400 and "type the password again" in refused.text
+    for typed in ({"server": "sip.example.org"}, {"port": "5080"}, {"username": "33100000001"}, {"auth_username": "x"},
+                  {"domain": "example.org"}, {"outbound_proxy": "proxy.example.org"}):
+        refused = press(client, show(client, "/trunks/1"), "Save", **typed)
+        assert refused.status_code == 400 and refused.problems == {"password": pages.PASSWORD_AGAIN}, typed
     assert Trunks(state.store).get(1).server == "sip.example.net"
+    page = press(client, show(client, "/trunks/1"), "Save", server="sip.example.org", password="An0ther",
+                 password_confirm="An0ther")
+    assert page.status[0] == ("info", texts.UPDATED) and Trunks(state.store).password(1) == "An0ther"
+    # Nor by way of a trunk without registration, whose server changes without a password.
+    page = press(client, show(client, "/trunks/1"), "Save", auth_mode=BY_IP, server="sip.example.com")
+    assert page.status[0] == ("info", texts.UPDATED)
+    refused = press(client, show(client, "/trunks/1"), "Save", auth_mode="register")
+    assert refused.status_code == 400 and refused.problems == {"password": pages.PASSWORD_AGAIN}
+
+
+def test_numbers_may_have_spaces_and_prefixes_may_not(site):
+    client, state = site
+    page = add(client, numbers="+33 1 23 45 67 00\n33123456710 - 33123456719")
+    assert page.status[0] == ("info", texts.ADDED)
+    assert Trunks(state.store).get(1).numbers == ("33123456700", "33123456710-33123456719")
+    refused = press(client, show(client, "/trunks/1"), "Save", blocked_prefixes="+33 899")  # never 33 alone: all of France
+    assert refused.problems == {"blocked-prefixes": texts.not_valid("Blocked Prefixes", "One prefix per line, without spaces.")}
+
+
+def test_an_id_that_no_trunk_can_have(site):
+    client, _state = site
+    assert client.get(f"/ui/trunks/{'9' * 30}", headers={"Accept": "text/html"}).status_code == 404
+
+
+def test_a_password_is_typed_twice_and_never_comes_back(site):
+    client, state = site
+    refused = add(client, password_confirm="Pr0vider")
+    assert refused.status_code == 400 and refused.problems == {"password": texts.not_the_same("Password")}
+    assert ("warning", texts.NOT_KEPT) in refused.status and refused.values["Name"] == "Provider A"
+    for wrong in (" spaces ", "a\x7fb"):
+        assert "control characters, or spaces" in add(client, password=wrong).problems["password"]
+    assert Trunks(state.store).all() == []
+    page = add(client)
+    assert dict(page.form()[2])["password"] == "" and "by bjones" in page.groups["Provider Account Information"].text
 
 
 def test_bad_values_are_said_under_their_field_and_nothing_is_saved(site):
     client, state = site
-    refused = add(client, server="sip:x", password="", **{"main-number": "0123456789", "max-calls": "many"})
-    assert refused.status_code == 400
-    for text in ("Type the full international number", "without sip: or a port", "this trunk registers with it",
-                 "A number of calls from 1 to 1000."):
-        assert text in refused.text, text
+    refused = add(client, server="sip:x", password="", main_number="0123456789", max_calls="many", codecs=None)
+    assert refused.status_code == 400 and refused.focus == "password"
+    for name, reason in (("main-number", "Type the full international number"), ("server", "without sip: or a port"),
+                         ("password", "Password - is Required."), ("max-calls", "must be a number."),
+                         ("codecs", "Codecs - is Required.")):
+        assert reason in refused.problems[name], (name, refused.problems)
+    assert len(refused.problems) == 5 and refused.values["Server"] == "sip:x"
+    assert refused.status == [("error", "Add failed. Please correct the values of these fields: Password, Server, "
+                                        "Main Number, Maximum Calls, Codecs.")]
+    assert add(client, username="").problems == {"username": texts.required("User Name")}
+    assert "Choose one" in add(client, transport="sctp").problems["transport"]
     assert Trunks(state.store).all() == []
+
+
+def test_a_name_and_a_port_belong_to_one_trunk(site):
+    client, state = site
+    add(client)
+    refused = add(client)
+    assert refused.status_code == 409 and refused.problems == {"name": texts.not_unique("Name")}
+    refused = add(client, name="Provider B", cucm_port="5071")
+    assert refused.problems == {"cucm-port": texts.not_unique("CUCM Port")} and refused.values["Name"] == "Provider B"
+    state.store.set_settings({"sip.cucm_port_count": 1})
+    full = add(client, name="Provider B")
+    assert full.status[0][1].startswith("Add failed. Every CUCM port is taken: raise “Number of CUCM Ports”")
+    assert [t.name for t in Trunks(state.store).all()] == ["Provider A"]
+
+
+@pytest.mark.parametrize("key, name", [("enabled", "Enabled"), ("allow_international", "Allow International Calls"),
+                                       ("srtp", "Encrypted Media (SRTP)"), ("t38", "T.38 Fax")])
+def test_a_box_is_ticked_unticked_or_not_there(site, key, name):
+    client, state = site
+    add(client, transport="tls")
+    for typed, value in (("1", True), (None, False), ("1", True)):
+        page = press(client, show(client, "/trunks/1"), "Save", **{key: typed})
+        assert getattr(Trunks(state.store).get(1), key) is value and page.values[name] == ("Yes" if value else "No")
+    # A form without the box changes nothing of it.
+    data = [(n, v) for n, v in show(client, "/trunks/1").form()[2] if n != key.replace("_", "-")]
+    data = {**dict(data), "codecs": ["", "alaw"], "max-calls": "9", "action": "save"}
+    assert client.post("/ui/trunks/1/save", data=data, headers=ORIGIN).status_code == 303
+    assert Trunks(state.store).get(1).max_calls == 9 and getattr(Trunks(state.store).get(1), key) is True
+
+
+def test_a_trunk_saved_by_another_administrator_is_not_written_over(site):
+    client, state = site
+    add(client)
+    page, trunks = show(client, "/trunks/1"), Trunks(state.store)
+    trunks.save(dataclasses.replace(trunks.get(1), max_calls=5), state.current().sip, "jdoe")
+    refused = press(client, page, "Save", max_calls="9")
+    assert refused.status_code == 409 and refused.status[0] == ("error", texts.changed_meanwhile("This trunk", "jdoe"))
+    assert refused.values["Maximum Calls"] == "5" and trunks.get(1).max_calls == 5
+
+
+# ----- “Delete Selected” ----------------------------------------------------------------------------
+
+
+def keys(client):
+    """{the name of a trunk in the list: the value of its check box}"""
+    return {row.first("a").text: row.first("input", name="selected").attrs["value"]
+            for row in show(client, "/trunks").root.all("tr") if row.first("input", name="selected")}
+
+
+def test_several_trunks_are_deleted_after_one_question(site, caplog):
+    client, state = site
+    for name in ("Provider A", "Provider B", "Provider C"):
+        add(client, name=name)
+    page, key = show(client, "/trunks"), keys(client)
+    assert page.toolbar == page.bottom == ["Add New", "Select All", "Clear All", "Delete Selected", "Apply Config"]
+    asked = press(client, page, "Delete Selected", tick=[key["Provider A"], key["Provider C"]])
+    assert asked.status == [("warning", texts.delete_several("Trunks")), *pages.LOST]
+    named = asked.groups["Trunks to Delete"].text
+    assert "Provider A" in named and "Provider C" in named and "Provider B" not in named
+    assert len(Trunks(state.store).all()) == 3
+    done = press(client, asked, "Delete")
+    assert done.status[0] == ("info", texts.records_deleted(2)) and [row[0] for row in done.rows] == ["Provider B"]
+    assert Trunks(state.store).password(1) == "" and Trunks(state.store).password(2) == SECRET
+    assert [r.getMessage() for r in caplog.records if "deleted the trunk" in r.getMessage()] == [
+        "bjones deleted the trunk Provider A", "bjones deleted the trunk Provider C"]
+
+
+def test_nothing_ticked_deletes_nothing(site):
+    client, state = site
+    add(client)
+    page = press(client, show(client, "/trunks"), "Delete Selected")
+    assert page.status[0] == ("error", texts.none_selected("Trunks")) and page.title == "Find and List Trunks"
+    assert len(Trunks(state.store).all()) == 1
+
+
+def test_a_new_trunk_with_the_number_of_a_deleted_one_is_not_deleted(site):
+    """The database gives the number of a deleted trunk again: a page left open must not reach the new one."""
+    client, state = site
+    trunks = Trunks(state.store)
+    add(client)
+    add(client, name="Provider B")
+    page, key = show(client, "/trunks"), keys(client)
+    asked, one = press(client, page, "Delete Selected", tick=key.values()), show(client, "/trunks/2/delete")
+    trunks.delete(2)
+    add(client, name="Another one")
+    assert trunks.get(2).name == "Another one"
+    done = press(client, asked, "Delete")
+    assert ("info", texts.records_deleted(1)) in done.status and ("error", texts.gone(2)) in done.status
+    assert press(client, one, "Delete").status_code == 404
+    assert [t.name for t in trunks.all()] == ["Another one"]
+    # The same when the rows are ticked on an old page: the question is not asked for it.
+    asked = press(client, show(client, "/trunks"), "Delete Selected", tick=[key["Provider B"]])
+    assert asked.status[0] == ("error", texts.gone(2)) and asked.title == "Find and List Trunks" and trunks.get(2)
+
+
+def test_every_row_of_the_longest_page_is_deleted_at_once(site):
+    client, state = site
+    trunks, many = Trunks(state.store), SipConfig(cucm_port_count=200)
+    for i in range(200):
+        trunks.save(dataclasses.replace(GOOD, name=f"trunk{i:03}", cucm_port=None), many, "test", SECRET)
+    asked = press(client, show(client, "/trunks", rows="250"), "Delete Selected", tick=keys(client).values())
+    assert len(asked.groups["Trunks to Delete"].all("td")) == 400
+    assert press(client, asked, "Delete").status[0] == ("info", texts.records_deleted(200)) and trunks.all() == []
+
+
+# ----- “Apply Config” on the pages ----------------------------------------------------------------
 
 
 def test_a_restart_of_asterisk_is_asked_first(site):
     client, state = site
     state.store.set_settings({"sip.provider_port": 5160}, by="bjones")
     asked = apply(client)
-    assert asked.status_code == 200 and "calls in progress on every trunk will be cut" in asked.text
-    assert state.asterisk.cli.starts == 0
-    confirm = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', asked.text))
-    assert client.post("/ui/trunks/apply", data=confirm, headers=ORIGIN).status_code == 303
-    assert state.asterisk.cli.starts == 1 and "Asterisk was started again" in client.get("/ui/trunks").text
+    assert asked.status == [("warning", pages.RESTART_QUESTION)] and asked.values == {"Calls in Progress": "0"}
+    assert asked.toolbar == ["Apply Config", "Cancel"] and state.asterisk.cli.starts == 0
+    assert press(client, asked, "Cancel").title == "Find and List Trunks" and state.asterisk.cli.starts == 0
+    assert press(client, asked, "Apply Config").status == [("info", pages.APPLY_SENT), ("info", pages.RESTARTED)]
+    assert state.asterisk.cli.starts == 1
 
 
 def test_the_result_of_a_slow_apply_config_shows_on_a_later_page(site, monkeypatch):
     client, state = site
     add(client)
-    monkeypatch.setattr("ciscostm.web.views.APPLY_WAIT_SECONDS", 0.1)
+    monkeypatch.setattr("ciscoapps_client.pages.WAIT_SECONDS", 0.1)
     gate, real = threading.Event(), state.asterisk.apply
     monkeypatch.setattr(state.asterisk, "apply", lambda cfg: gate.wait(20) and real(cfg))
     with client:  # one event loop, as the service's: the work outlives its page
         try:
-            assert apply(client).status_code == 303
-            assert "The configuration is in service." not in client.get("/ui/trunks").text
+            assert ("warning", pages.APPLY_SLOW) in apply(client).status
+            assert ("info", pages.APPLIED) not in show(client, "/trunks").status
         finally:
             gate.set()
         for _ in range(100):
-            page = client.get("/ui/trunks").text
-            if "The configuration is in service." in page:
+            status = show(client, "/trunks").status
+            if ("info", pages.APPLIED) in status:
                 break
             time.sleep(0.05)
-    assert "The configuration is in service." in page
+    assert ("info", pages.APPLIED) in status
 
 
 def test_a_refusal_of_asterisk_is_shown(site):
     client, state = site
     add(client)
     state.asterisk.cli.refuse = "trunk-1"
-    apply(client)
-    assert "The previous configuration is back in service" in client.get("/ui/trunks").text
+    kind, text = apply(client).status[0]
+    assert kind == "error" and "The previous configuration is back in service" in text
 
 
-def test_the_sip_settings_page_applies_too(site):
-    client, state = site
+def test_apply_config_comes_back_to_its_page(site, web):  # noqa: F811
+    client, state, _, admin = web
     state.store.set_settings({"sip.cucm_nodes": ["192.0.2.11"]}, by="bjones")
     add(client)
-    page = client.get("/ui/settings/sip").text
-    assert "is not in service yet" in page
-    form = re.search(r'<form method="post" action="([^"]*)" id="extraform">(.*?)</form>', page, re.S)
-    assert form.group(1) == f"{BASE}/trunks/apply"
-    done = client.post("/ui/trunks/apply", data=dict(re.findall(r'name="(\w+)" value="([^"]*)"', form.group(2))),
-                       headers=ORIGIN)
-    assert done.status_code == 303 and done.headers["location"] == f"{BASE}/settings/sip"
+    for path in ("/settings/sip", "/trunks/1", "/trunks"):
+        state.store.set_settings({"sip.emergency_numbers": ["112", f"11{len(path)}"]}, by="bjones")
+        page = show(client, path)
+        assert ("warning", pages.TO_APPLY) in page.status, path
+        done = press(client, page, "Apply Config")
+        assert done.url.endswith(f"/ui{path}") and ("info", pages.APPLIED) in done.status, path
+    # Never an address that the form gives.
+    for back in ("https://evil.example", "//evil.example", "99", "about"):
+        fields = {"csrf": csrf_of(admin), "form": session_of(admin).new_form(), "back": back}
+        assert client.post("/ui/trunks/apply", data=fields, headers=ORIGIN).headers["location"] == f"{BASE}/trunks", back

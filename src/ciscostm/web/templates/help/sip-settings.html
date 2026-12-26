@@ -1,52 +1,43 @@
 <h2>SIP Settings</h2>
-<p>System > SIP Settings sets what every trunk shares: this server's addresses and ports, and the CUCM nodes. Save writes the
-settings; <b>Apply Config</b> puts them in service, with the trunks.</p>
+<p>System > SIP Settings sets what every trunk shares: this server's addresses and ports, and the CUCM nodes.</p>
+{%- import "ciscoapps/fields.html" as kit with context %}
+{%- for legend, fields in settings %}
 
-<h3>Cisco Unified CM</h3>
+<h3>{{ legend }}</h3>
+{{ kit.descriptions(fields) }}
+{%- endfor %}
+<p>The provider ports, the CUCM ports and the media ports must all be different.</p>
+
+<h3>Buttons</h3>
 <dl>
-  <dt>This Server's Address</dt>
-  <dd>The address CUCM reaches this server at. It is only shown on a trunk's page, in what to set in CUCM.</dd>
-  <dt>CUCM Nodes</dt>
-  <dd>The IPv4 addresses of the nodes that run the Cisco CallManager service. Incoming calls go to the first one; if it does
-    not answer, to the next. Calls to the providers are taken from these addresses only.</dd>
-  <dt>Transport to CUCM</dt>
-  <dd>TCP or UDP: the same as in the SIP Trunk Security Profile in CUCM.</dd>
-  <dt>Numbers Sent to CUCM</dt>
-  <dd>How the called and the calling numbers are written on incoming calls. CUCM's calls may be written in any of these
-    forms: Cisco STM recognizes them.</dd>
-  <dt>First CUCM Port, Number of CUCM Ports</dt>
-  <dd>Each trunk has a port of its own on CUCM's side: it is how Cisco STM knows which provider CUCM chose.</dd>
+  <dt>Save</dt>
+  <dd>Checks the values together, and keeps them. A value that cannot work is not saved, and the page says why. If another
+    administrator saved the page meanwhile, nothing is saved and the page shows their values. The calls do not change yet.</dd>
+  <dt>Set to Default</dt>
+  <dd>Puts the suggested values on the page. This server's address, the CUCM nodes and the public address stay as they are.
+    Nothing is saved before Save.</dd>
+  <dt>Apply Config</dt>
+  <dd>Puts what is saved in service, with the trunks. Most changes are loaded without touching the calls in progress. A change
+    of a port, of the transport to CUCM, of the public address or of the local networks needs Asterisk to start again: the page
+    asks first, because the calls in progress are cut.</dd>
+  <dt>Saved Settings That Cannot Be Used</dt>
+  <dd>Only when the settings in the database are not valid: the fields then show the values in use, and this
+    list the saved ones. Save replaces the saved values with those of the page.</dd>
 </dl>
 
-<h3>Providers</h3>
-<dl>
-  <dt>Public Address</dt>
-  <dd>Behind NAT, the site's public address or name: the providers send their calls and the sound there. The firewall must
-    send the provider ports and the media ports to this server, from the providers' addresses only.</dd>
-  <dt>Local Networks</dt>
-  <dd>The networks this server reaches without NAT.</dd>
-  <dt>Provider Port (UDP and TCP), Provider Port (TLS)</dt>
-  <dd>The ports where this server takes the providers' calls.</dd>
-  <dt>First Media Port, Last Media Port</dt>
-  <dd>The UDP ports of the calls' sound. A call uses 4 of them.</dd>
-</dl>
-
-<h3>Calls</h3>
-<dl>
-  <dt>Emergency Numbers</dt>
-  <dd>They are sent as they are, whatever a trunk's number of calls and blocked prefixes. The list holds France's at first
-    (112, 15, 17, 18, 114, 115, 119): in another country, replace them with that country's. A number that is not in the list is
-    refused when the trunk already has its Maximum Calls.</dd>
-</dl>
-
-<h3>Apply Config</h3>
-<p>Most changes are loaded without touching the calls in progress. A change of a port, of the transport to CUCM, of the local
-networks or of the public address needs Asterisk to start again: the page asks first, because the calls in progress are
-cut.</p>
+<h3>Settings that are not here</h3>
+<ul>
+  <li>The connection to CUCM, the administrators and the time zone are the same for every application of this server. They
+    are set once, on <b>Cisco Apps Administration</b>: choose it in Navigation, then Go (see its
+    <a href="{{ apps_help }}/cucm-settings">CUCM Settings</a> and
+    <a href="{{ apps_help }}/administrators">Administrators</a>).</li>
+  <li>The providers' accounts are each trunk's own: see <a href="{{ help_url }}/trunks">Trunk</a>.</li>
+  <li>Only the technical settings (the database's path, where Cisco STM listens, this site's own address) are
+    in <code>/etc/cisco-stm/config.toml</code>.</li>
+</ul>
 
 <h3>Related Topics</h3>
 <ul>
   <li><a href="{{ help_url }}/trunks">Trunk</a></li>
-  <li><a href="{{ help_url }}/settings-pages">How the Settings Pages Work</a></li>
   <li><a href="{{ help_url }}/troubleshooting">Troubleshooting</a></li>
 </ul>

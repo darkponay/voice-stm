@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cisco-stm"
-version = "0.2.1"
+version = "0.3.0"
 description = "Cisco SIP Trunk Manager: registers providers' SIP trunks for Cisco Unified Communications Manager"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -28,7 +28,7 @@ cisco-stm = "ciscostm.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"ciscostm.web" = ["templates/*.html", "templates/help/*.html", "static/*.css"]
+"ciscostm.web" = ["templates/help/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

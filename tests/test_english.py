@@ -10,9 +10,6 @@ from pathlib import Path
 import jinja2
 from jinja2 import nodes
 
-from ciscostm.plural import plural
-from ciscostm.web.onlinehelp import HELP_DIR
-
 SRC = Path(__file__).resolve().parents[1] / "src" / "ciscostm"
 TEMPLATES = SRC / "web" / "templates"
 # What the translation layer marked texts with, in the code and the templates.
@@ -24,12 +21,6 @@ def test_the_translation_layer_is_gone():
     assert importlib.util.find_spec("ciscostm.locale") is None  # the catalogs
     assert importlib.util.find_spec("ciscostm.i18n") is None
     assert not (SRC / "locale").exists() and not (SRC / "i18n.py").exists()
-
-
-def test_the_online_help_is_in_english_only():
-    # One language: the topics are help/<topic>.html, with no folder per language (no en, fr, de or es).
-    # The folder's contents: tests/test_help.py (test_every_topic_is_a_template_of_help).
-    assert HELP_DIR == "help"
 
 
 def called(tree: ast.AST) -> list[tuple[str, int]]:
@@ -72,8 +63,3 @@ def test_no_text_comes_in_other_languages():
     assert found == []
     # The check sees a table of texts by language.
     assert text_tables(ast.parse('TEXTS = {"en": {"subject": "Voice message"}, "fr": {"subject": "Message vocal"}}'))
-
-
-def test_english_plurals():
-    assert [plural("{n} entry", "{n} entries", n).format(n=n) for n in (0, 1, 2)] == [
-        "0 entries", "1 entry", "2 entries"]

@@ -71,5 +71,5 @@ The pages have their own help: **Help > Contents**, and **Help > This Page**.
 
 ## Status
 
-> Cisco STM 0.2.1. Its calls were tested through a real Asterisk, with a simulated provider and simulated CUCM nodes.
+> Cisco STM 0.3.0. Its calls were tested through a real Asterisk, with a simulated provider and simulated CUCM nodes.
 > Read [what was not tested](docs/develop.md#not-tested) before you count on it.

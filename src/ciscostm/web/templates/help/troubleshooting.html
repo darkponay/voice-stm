@@ -32,7 +32,7 @@ correction: Save, <b>Apply Config</b>, then a new call.</p>
   <dd>If it is the trunk's user name, choose the To header in Called Number Read From. If only its form is wrong, change Numbers
     Sent to CUCM on System > SIP Settings.</dd>
   <dt>An outgoing call is refused</dt>
-  <dd>The trunk already has its Maximum Calls, the number is of another country and Allow International Calls is No, or it begins
+  <dd>The trunk already has its Maximum Calls, the number is of another country and Allow International Calls is not checked, or it begins
     with a blocked prefix. A national number that CUCM sends without its prefix is taken for a number of another country.</dd>
   <dt>911, 999 or another emergency number is refused</dt>
   <dd>Add it to Emergency Numbers on System > SIP Settings: the list holds France's at first. Never test it by calling the
@@ -53,7 +53,7 @@ correction: Save, <b>Apply Config</b>, then a new call.</p>
   <dd>Click Apply Config, on the trunks' list or on SIP Settings.</dd>
   <dt>Apply Config fails: "The previous configuration is back in service"</dt>
   <dd>Asterisk refused a value. The calls go on as before, and what you saved stays saved. The message names the trunk: trunk-3 is
-    the one whose page has an address that ends with /trunks/3. Correct it, or set its Enabled to No, then Apply Config.</dd>
+    the one whose page has an address that ends with /trunks/3. Correct it, or uncheck its Enabled, then Apply Config.</dd>
   <dt>"The common login of this server does not answer"</dt>
   <dd>The pages cannot be opened, and the calls go on. See <a href="{{ help_url }}/login">Login and Sessions</a>.</dd>
 </dl>

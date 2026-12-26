@@ -17,59 +17,40 @@ it. The other values come from the provider's documentation or its control panel
   <dt>Not applied yet</dt>
   <dd>The trunk is saved, and goes in service with Apply Config.</dd>
   <dt>Disabled</dt>
-  <dd>Enabled is No on its page.</dd>
+  <dd>Enabled is not checked on its page.</dd>
 </dl>
 <p>The status is read from Asterisk every 15 seconds.</p>
 
-<h3>Provider Account</h3>
+<h3>Provider</h3>
 <dl>
-  <dt>Provider Recognizes This Server By</dt>
-  <dd>Registration: with a user name and a password, as most providers. IP address: the provider accepts this server's public
-    address, without registration.</dd>
-  <dt>Password</dt>
-  <dd>Leave the field empty to keep the saved one: it is never shown again. For another server or user name, type it again.</dd>
-  <dt>Provider Addresses</dt>
-  <dd>Where the provider's calls come from, when it is not only from its server's addresses. Calls from any other address are
-    refused.</dd>
+  {%- for provider in providers %}
+  <dt>{{ provider.title }}</dt>
+  <dd>{{ provider.note }}</dd>
+  {%- endfor %}
 </dl>
+{%- import "ciscoapps/fields.html" as kit with context %}
+{%- for legend, fields in trunk %}
 
-<h3>Numbers</h3>
-<dl>
-  <dt>Main Number, Other Numbers</dt>
-  <dd>The trunk's numbers. A call from CUCM keeps its caller's number if it is one of these; otherwise it shows the main
-    number, because providers refuse numbers that are not yours.</dd>
-  <dt>Country Code, International Prefix, National Prefix</dt>
-  <dd>How numbers are dialed where the trunk is. For France: 33, 00 and 0.</dd>
-  <dt>Numbers Sent to the Provider</dt>
-  <dd>The form the provider asks for.</dd>
-  <dt>Called Number Read From</dt>
-  <dd>If incoming calls reach CUCM with the user name in place of the number called, choose the To header.</dd>
-  <dt>Caller's Number Sent In</dt>
-  <dd>If the person called sees another number than the caller's, try another header.</dd>
-</dl>
+<h3>{{ legend }}</h3>
+{{ kit.descriptions(fields) }}
+{%- endfor %}
 
-<h3>Calls</h3>
-<dl>
-  <dt>Maximum Calls</dt>
-  <dd>Both ways together. Emergency calls always go through.</dd>
-  <dt>Allow International Calls, Blocked Prefixes</dt>
-  <dd>Calls to another country code are refused unless you allow them; calls to a blocked prefix always are.</dd>
-</dl>
-
-<h3>Cisco Unified CM</h3>
-<p>Each trunk has its CUCM port. Once the trunk is saved, "To Set in Cisco Unified CM Administration" on its page lists the
-SIP Trunk Security Profile, the SIP Profile, the SIP Trunk and the Route Pattern to add in CUCM, with their values. Cisco STM
-changes nothing in CUCM.</p>
+<h3>To Set in Cisco Unified CM Administration</h3>
+<p>Once the trunk is saved, its page lists the SIP Trunk Security Profile, the SIP Profile, the SIP Trunk and the Route Pattern
+to add in CUCM, with their values. Cisco STM changes nothing in CUCM.</p>
 
 <h3>Buttons</h3>
 <dl>
   <dt>Save</dt>
   <dd>Checks the values and writes them. Calls do not change yet.</dd>
+  <dt>Delete, Delete Selected</dt>
+  <dd>Ask first. The trunk and its password are deleted at once, and its calls stop at the next Apply Config. CUCM keeps its own
+    SIP trunk: delete it there too.</dd>
+  <dt>Copy</dt>
+  <dd>Opens a new trunk with the same values, except its name, its password and its CUCM port.</dd>
   <dt>Apply Config</dt>
   <dd>Puts what is saved in service, for every trunk and the SIP settings at once. If Asterisk refuses it, the previous
     configuration comes back and the page says why.</dd>
-  <dt>Delete</dt>
-  <dd>Asks first. The trunk goes out of service at the next Apply Config.</dd>
 </dl>
 
 <h3>Related Topics</h3>

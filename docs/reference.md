@@ -5,8 +5,9 @@ Where everything is, and how Cisco STM behaves exactly. To do something: [Use](u
 
 ## Settings
 
-They are set on **System > SIP Settings**, and kept in the database. Under each field, the page says where its value
-comes from: "database" (set on this page) or "default". `cisco-stm settings` lists them all in the same way.
+They are set on **System > SIP Settings**, and kept in the database. The page shows each default beside its field, as
+the **Suggested Value**. `cisco-stm settings` lists them all, and says where each value comes from: "database" (set on
+this page) or "default".
 
 | Field | Setting | Default | Values |
 |---|---|---|---|
@@ -31,7 +32,9 @@ comes from: "database" (set on this page) or "default". `cisco-stm settings` lis
 - The trunks keep their CUCM port when **First CUCM Port** or **Number of CUCM Ports** changes. A trunk whose port is
   outside the new ones does not work with CUCM, and no page warns of it: give it another port on its page, then in
   CUCM.
-- **Revert to the Default Value**, next to a field, brings its default back at the next **Save**.
+- **Set to Default** puts every suggested value on the page. This Server's Address, CUCM Nodes and Public Address have
+  none: they stay as they are. Nothing is saved before **Save**.
+- A value equal to its default is not kept in the database: if a later version has a better default, you get it.
 - The connection to CUCM, the administrators and the time zone are Cisco Apps', the same for every application
   (**Navigation > Cisco Apps Administration**). Cisco STM keeps the last ones it was given, without any password, to
   start when Cisco Apps does not answer.
@@ -71,32 +74,32 @@ On the trunk's page. An asterisk (*) on the page marks the ones that must be fil
 | Field | Default | Values |
 |---|---|---|
 | Name | | letters, digits, spaces and `. _ - ( )`, 50 characters at most, the first one a letter or a digit |
-| Enabled | Yes | "No" takes the trunk out of service |
+| Enabled | checked | without the check mark, the trunk is out of service |
 | Provider Recognizes This Server By | Registration (user name and password) | or "IP address (no registration)" |
 | User Name | | the part before the @; needed to register |
-| Password | | needed to register. Kept apart, never shown again |
+| Password | | needed to register; typed twice. Kept apart, never shown again |
 | Authentication Name | empty | only if the provider gives one besides the user name |
+| Registration Expires | 1800 | 60 to 86400 seconds |
 | Server | | a host name or an IPv4 address |
 | Port | empty | empty: 5060 (5061 with TLS), or the one the provider publishes in DNS |
 | SIP Domain | empty | empty: the server |
 | Outbound Proxy | empty | only if the provider asks for one |
 | Transport | UDP | UDP, TCP or TLS |
-| Encrypted Media (SRTP) | No | with TLS only |
-| Registration Expires (seconds) | 1800 | 60 to 86400 |
+| Encrypted Media (SRTP) | not checked | with TLS only |
 | Provider Addresses | empty | names, addresses or networks (/8 at the largest) the provider's calls come from; empty: the server's own addresses |
 | Main Number | | the full international number |
 | Other Numbers | empty | international numbers, or ranges of 1000 numbers at most, like 33123456700-33123456799 |
 | Country Code | 33 | 1 to 3 digits |
 | International Prefix | 00 | 4 digits at most |
 | National Prefix | 0 | 2 digits at most; empty where there is none |
-| Numbers Sent to the Provider | +33123456789 | one of the four forms |
 | Called Number Read From | The request (Request-URI) | or "The To header" |
+| Numbers Sent to the Provider | +33123456789 | one of the four forms |
 | Caller's Number Sent In | From header | or the P-Asserted-Identity or Remote-Party-ID header |
 | Maximum Calls | 2 | 1 to 1000, both ways together |
 | Codecs | G.711 A-law, G.711 mu-law | also G.722, G.729 and Opus |
 | DTMF | RFC 2833 / 4733 | also SIP INFO, In band, Automatic |
-| T.38 Fax | No | |
-| Allow International Calls | No | |
+| T.38 Fax | not checked | |
+| Allow International Calls | not checked | without the check mark, calls to another country code are refused |
 | Blocked Prefixes | empty | prefixes in international form, digits only |
 | CUCM Port | empty | empty: a free one of the CUCM ports is chosen |
 
@@ -238,8 +241,8 @@ ports to the whole Internet**: strangers try every open SIP port to make calls o
 
 Cisco Apps runs `deploy/install.sh`, as root. In this order:
 
-1. It stops before any change if the server does not run Debian 13, or if Cisco Apps is missing or older than level 7
-   (`cisco-apps-update --require 7`).
+1. It stops before any change if the server does not run Debian 13, or if Cisco Apps is missing or older than level 8
+   (`cisco-apps-update --require 8`).
 2. It creates the system user `cisco-stm`.
 3. It copies the code to `/opt/cisco-stm/src`. It installs Cisco Apps' library and Cisco STM in `/opt/cisco-stm/venv`:
    their Python libraries come from PyPI. It links `/usr/local/bin/cisco-stm`.

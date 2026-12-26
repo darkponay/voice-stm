@@ -7,7 +7,7 @@ The examples use `svc.example.net` for the server. Put your own name in its plac
 ## Before you begin
 
 - Cisco Apps is installed on the server and set up:
-  https://github.com/darkponay/cisco-apps, version 1.2.0 or later (its
+  https://github.com/darkponay/cisco-apps, version 1.3.0 or later (its
   [Set up](https://github.com/darkponay/cisco-apps/blob/main/docs/setup.md)).
 - The server reaches the Internet over HTTPS: GitHub (this repository), `pypi.org` and `files.pythonhosted.org`
   (Python's libraries), `downloads.asterisk.org` (Asterisk's source). Asterisk is compiled on the server, which takes
@@ -29,7 +29,7 @@ The examples use `svc.example.net` for the server. Put your own name in its plac
    `https://github.com/darkponay/cisco-stm`
 
 3. The page says what it found. Click **Install**, and wait for "Installation Status" to say "Installation successful:
-   Cisco SIP Trunk Manager 0.2.1 is installed and running." (with the version you install). You may leave the page
+   Cisco SIP Trunk Manager 0.3.0 is installed and running." (with the version you install). You may leave the page
    meanwhile: the installation goes on.
 
 The first installation takes up to an hour on a small server, as Asterisk is compiled there. Apache restarts at the end:
@@ -53,8 +53,7 @@ The same on the server's command line, as root: `cisco-apps-install https://gith
 3. If this server is behind NAT, type also the **Public Address** of your site.
 4. **Outside France, replace the Emergency Numbers** with those of your country, such as 911 or 999. The list holds
    France's at first (112, 15, 17, 18, 114, 115, 119).
-5. Click **Save**. The Status box says "Update successful", then "Settings saved" and that they go in service with
-   “Apply Config”.
+5. Click **Save**. The Status box says "Update successful", and that what is saved is not in service yet.
 6. Open **Device > Trunk**, click **Add New**, and fill in the trunk's page: [Add a trunk](use.md#add-a-trunk). After
    **Save**, the Status box says "Add successful".
 7. Click **Apply Config**. The Status box says "The configuration is in service." If the page says first that

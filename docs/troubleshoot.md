@@ -42,7 +42,7 @@ runs.
 | "cisco-stm is not among the applications of this server now" | Cisco STM was installed or upgraded a moment ago, or its product file, `/etc/cisco-apps.d/cisco-stm.toml`, is missing or wrong | Wait a minute. If it stays, install it again, with the same link |
 | "HTTPS only." | The request did not come through Cisco STM's Apache file for HTTPS, or that file was changed. Or Cisco STM listens on a TCP address, and Apache's address is not in [`web.trusted_proxies`](reference.md#configuration-file) | Open `https://svc.example.net/stm/`. If it stays, install it again, with the same link |
 | "Form refused (wrong origin)." | The address in the browser is not the one of `web.admin_base_url`: another name, or the IP address | Open the pages with the server's exact name: `cisco-apps-update --host` prints it |
-| "Form refused (expired page): reload the page and try again." | The page was opened before your last login | Load the page again |
+| "The attempted action was a violation of security protocols and will not be allowed. ..." | The page was opened before your last login | Open the page again from the menu, then do it again |
 | "This form was already sent, or its page is too old: nothing was done again." | A double click, or a page left open for long | Look at the page as it is now, then do it again if needed |
 | "The rights cannot be checked: the list of administrators could not be read from CUCM for 15 minutes" | CUCM does not answer Cisco Apps. Your session is still there | [Cisco Apps' table on CUCM](https://github.com/darkponay/cisco-apps/blob/main/docs/troubleshoot.md#cucm) |
 | "Not Found" at `/stm/` | `web.admin_base_url` is empty in `/etc/cisco-stm/config.toml`: there are no pages then | [Set it](reference.md#configuration-file), then `systemctl restart cisco-stm` |
@@ -90,7 +90,7 @@ On **Device > Trunk**, on the trunk's page and in `cisco-stm trunks`:
 | "CUCM does not answer on this trunk's port" | The provider's side works; the SIP trunk is not in CUCM yet, or is not set as the trunk's page says | See [CUCM does not answer](#cucm-does-not-answer) |
 | "No CUCM node is set" | **CUCM Nodes** is empty: calls cannot reach CUCM | Fill it in on **System > SIP Settings**, **Save**, **Apply Config** |
 | "Not applied yet" | The trunk is saved, and is not in service | **Apply Config** |
-| "Disabled" | **Enabled** is "No" on its page | Nothing, or set it to "Yes", **Save**, **Apply Config** |
+| "Disabled" | **Enabled** is not checked on its page | Nothing, or check it, **Save**, **Apply Config** |
 | "Asterisk is not running", "Asterisk does not answer", "Asterisk is not installed" | No call passes, on any trunk | See [Asterisk does not run](#asterisk-does-not-run) |
 | "Asterisk is starting", "Not read yet" | Asterisk or Cisco STM has just started | Open the page again in a minute |
 
@@ -219,7 +219,7 @@ The Status box says why. What was in service before stays in service, or comes b
 
 | What you see | Why | What to do |
 |---|---|---|
-| "Asterisk did not load cucm-3-n1, trunk-3. The previous configuration is back in service." | Asterisk refused a value of the trunk whose page ends with `/trunks/3` | Read its log, `journalctl -u cisco-stm-asterisk -n 50`; correct the trunk, or set it to **Enabled**: "No"; then **Apply Config** |
+| "Asterisk did not load cucm-3-n1, trunk-3. The previous configuration is back in service." | Asterisk refused a value of the trunk whose page ends with `/trunks/3` | Read its log, `journalctl -u cisco-stm-asterisk -n 50`; correct the trunk, or uncheck its **Enabled**; then **Apply Config** |
 | "Asterisk did not start again. The previous configuration is back in service." | Asterisk did not come back within 40 seconds after a change of a port, of an address or of the transport to CUCM | Its log; see also whether another program has the port: `ss -lntup` |
 | "... The previous configuration is back, but Asterisk does not answer: see journalctl -u cisco-stm-asterisk." | No call passes now | [Asterisk does not run](#asterisk-does-not-run) |
 | "Asterisk is not running." | Nothing was changed | [Asterisk does not run](#asterisk-does-not-run), then **Apply Config** again |
@@ -232,10 +232,15 @@ The reason is under the field, or in the Status box. Nothing is saved until ever
 
 | What you see | What to do |
 |---|---|
+| "... - is Required. Please specify a value and try again." | Fill in the field that the message names |
+| "Password and Confirm Password fields do not match." | Type the same password in both fields |
+| "CUCM Port - must be unique. Please specify a unique value and try again." | Another trunk has this port: type another one, or empty the field to get a free one |
+| "The item with key "3" was not found in the database. Please select another item to view." | The trunk was deleted meanwhile: go back to the list |
 | "Every CUCM port is taken: raise “Number of CUCM Ports” on System > SIP Settings." | Raise it there (200 at most), or delete a trunk |
 | "The provider ports, the CUCM ports and the media ports must all be different." | The ranges overlap: move one of them |
-| "For another server or another user name, type the password again: a saved password is never sent elsewhere." | Type the provider's password again |
-| "This entry was changed meanwhile by ...", "These settings were changed meanwhile by ..." | Another administrator saved the same page: make your changes again on the values shown |
+| "For another server or another user name, or to register again, type the password again: a saved password is never sent elsewhere." | Type the provider's password again |
+| "Update failed. This trunk was changed by ... while this page was open. ...", or "... This configuration was changed by another administrator ..." | Another administrator saved the same page: make your changes again on the values shown |
+| "The settings saved in the database cannot be used (...): the page shows those in service." | The database was changed by hand. **Saved Settings That Cannot Be Used** lists the saved values: correct the fields, then **Save** |
 
 ## Asterisk does not run
 
@@ -268,7 +273,7 @@ installation, `WARNING:` what is still to be done.
 
 | What you see | Why | What to do |
 |---|---|---|
-| "... needs cisco-apps level 7: upgrade Cisco Apps first.", "install or upgrade cisco-apps (level 7) first" | Cisco Apps is missing, or too old. Nothing was changed | [Upgrade Cisco Apps](https://github.com/darkponay/cisco-apps/blob/main/docs/setup.md#upgrade), then install Cisco STM again |
+| "... needs cisco-apps level 8: upgrade Cisco Apps first.", "install or upgrade cisco-apps (level 8) first" | Cisco Apps is missing, or too old. Nothing was changed | [Upgrade Cisco Apps](https://github.com/darkponay/cisco-apps/blob/main/docs/setup.md#upgrade), then install Cisco STM again |
 | "Cisco STM is installed for ... (web.admin_base_url in ...), not ...: to move it, edit web.admin_base_url there first" | The installer was run by hand with another `--host` | Leave `--host` out. To change the name: [Configuration file](reference.md#configuration-file) |
 | An error of `pip` | The server cannot download the Python libraries from PyPI | Let it reach `pypi.org` and `files.pythonhosted.org`, port 443, then install again |
 | It lasts, at "Compiling (this takes a while)..." | Asterisk is compiled: up to an hour on a small server. The version in service goes on meanwhile | Wait; you may leave the page |

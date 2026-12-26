@@ -30,11 +30,14 @@ On Windows, the same with `.venv\Scripts\` in place of `.venv/bin/`.
 
 The pages follow
 [Cisco Apps' rules for pages](https://github.com/darkponay/cisco-apps/blob/main/docs/developers/pages.md), and the
-installation [its contract](https://github.com/darkponay/cisco-apps/blob/main/docs/developers/contract.md). The login,
-the header, the logout and the end of a session are Cisco Apps' library, `ciscoapps_client`.
+installation [its contract](https://github.com/darkponay/cisco-apps/blob/main/docs/developers/contract.md).
 
-The settings pages and the installer are nearly the same code in Cisco PDM, Cisco UMB, Cisco PRC, Cisco CLM and Cisco
-STM: a correction made in one belongs in the others too.
+What every application has in common is Cisco Apps' library, `ciscoapps_client`: the login, the look of the pages, their
+templates, the lists, the forms and the words of CUCM. Cisco STM only describes its own fields, columns, buttons and
+messages. A change of the look belongs in the library.
+
+The installer is nearly the same code in Cisco PDM, Cisco UMB, Cisco PRC, Cisco CLM and Cisco STM: a correction made in
+one belongs in the others too.
 
 | File in `src/ciscostm/` | What it does |
 |---|---|
@@ -45,12 +48,16 @@ STM: a correction made in one belongs in the others too.
 | `asterisk.py` | Asterisk's control: loads the files, puts the previous ones back, reads the status |
 | `server.py` | the service: its jobs, `/health` |
 | `cli.py` | the commands |
-| `web/` | the pages, their templates and the online help (`web/templates/help/`) |
+| `web/views.py` | the application's name, menus and online help, the About page |
+| `web/trunks.py` | **Device > Trunk**: the list, a trunk's page, **Apply Config** |
+| `web/settings.py` | **System > SIP Settings** |
+| `web/templates/help/` | the topics of the online help |
 
 Rules to keep:
 
-- A setting of the pages is one entry in `PAGE_SETTINGS` (`config.py`), one field in `web/fields.py`, and one row in
+- A setting of the pages is one entry in `PAGE_SETTINGS` (`config.py`), one `Field` in `web/settings.py`, and one row in
   [Settings](reference.md#settings).
+- What a field is for is written once, in the `help` of its `Field`. The online help shows it, not the page.
 - The database's tables are created and upgraded by `MIGRATIONS` in `store.py`. Entries are only added, never changed.
 - `VERSION` and `SHA256` in `deploy/build-asterisk.sh` choose Asterisk's version. The script also names the modules to
   compile: `generator.py` may use no other.

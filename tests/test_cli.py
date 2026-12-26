@@ -20,7 +20,7 @@ from ciscostm.asterisk import Live
 from ciscostm.config import BOOTSTRAP, PAGE_SETTINGS, SipConfig
 from ciscostm.store import Store
 from ciscostm.trunks import Trunk, Trunks
-from ciscostm.web.settings import PAGES
+from ciscostm.web import settings
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
 URL = "https://svc.example.test/stm"
@@ -161,9 +161,8 @@ def test_settings_values_never_reach_the_terminal_as_control_characters(tmp_path
 def test_the_settings_are_grouped_as_the_config_pages_group_them():
     """cisco-stm settings and the error texts name the page that sets each setting, as the config page has them
     (web/settings.py)."""
-    for page in PAGES.values():
-        for key in page.keys:
-            assert cli.setting_menu(key) == f"System > {page.title}", key
+    for f in settings.FIELDS:
+        assert cli.setting_menu(f.key) == f"System > {settings.TITLE}", f.key
     assert {cli.setting_menu(k) for k in PAGE_SETTINGS} == set(cli.SETTING_MENUS)
 
 

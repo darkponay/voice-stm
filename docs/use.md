@@ -33,7 +33,7 @@ Every administrator manages every trunk. Each change is logged with the administ
    |---|---|
    | **Name** | the name you give to this trunk |
    | **Provider Recognizes This Server By** | "Registration (user name and password)", or "IP address (no registration)" |
-   | **User Name**, **Password** | the provider's; the user name is the part before the @ |
+   | **User Name**, **Password** | the provider's; the user name is the part before the @. The password is typed twice |
    | **Server** | the provider's SIP server, a name or an IPv4 address, without `sip:` or a port |
    | **Main Number** | in full international form, like +33123456789 |
    | **Other Numbers** | the other numbers of the trunk, one number or range per line |
@@ -58,7 +58,8 @@ when your changes are done."
    of the public address or of the local networks on **System > SIP Settings**, Asterisk must start again. The page
    then asks first, and shows how many calls are in progress: they are cut. Click **Apply Config** once more to go
    on, or **Cancel** and come back at a quiet moment.
-3. The Status box says "The configuration is in service." If it says something else, nothing is lost:
+3. The Status box says "Apply Config request was sent successfully.", then "The configuration is in service." If it
+   says something else, nothing is lost:
    [Apply Config is refused](troubleshoot.md#apply-config-is-refused).
 
 ## Add the trunk in CUCM
@@ -89,12 +90,15 @@ A minute later, the trunk's status is "Registered" (or "In service").
 Open **Device > Trunk** and click the trunk's name.
 
 - To change a value: type it, **Save**, then **Apply Config**.
-- To change the password: type the new one in **Password**. An empty field keeps the saved one, which is never shown
-  again.
+- To change the password: type the new one in **Password** and in **Confirm Password**. Two empty fields keep the saved
+  one, which is never shown again.
 - To change the server, the port, the SIP domain, the outbound proxy, the user name or the authentication name: type
   the password again too. A saved password is never sent elsewhere.
-- To take a trunk out of service and keep its page: set **Enabled** to "No", **Save**, then **Apply Config**.
-- To delete a trunk and its password: **Delete**, confirm, then **Apply Config**. Remove its SIP trunk in CUCM too.
+- To take a trunk out of service and keep its page: uncheck **Enabled**, **Save**, then **Apply Config**.
+- To add a trunk like this one: **Copy**. The new trunk has the same values, except the name, the password and the CUCM
+  port.
+- To delete a trunk and its password: **Delete**, confirm, then **Apply Config**. For several trunks, check their boxes
+  in the list and click **Delete Selected**. Remove their SIP trunks in CUCM too.
 
 If another administrator saved the same page meanwhile, nothing is saved: the page shows the current values, and you
 make your changes again.
@@ -123,8 +127,8 @@ If the wrong number is called or shown, change **Called Number Read From** or **
 On a trunk's page:
 
 - **Maximum Calls**: the calls at the same time, both ways together. One more is refused.
-- **Allow International Calls**: "No" at first. Calls to another country code are then refused, which limits what toll
-  fraud can cost.
+- **Allow International Calls**: not checked at first. Calls to another country code are then refused, which limits what
+  toll fraud can cost.
 - **Blocked Prefixes**: the numbers that begin with one of them are refused, always. Type one prefix per line, in
   international form without the +: 33899 blocks the French numbers in 0899.
 

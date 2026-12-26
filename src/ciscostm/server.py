@@ -4,8 +4,8 @@ Background jobs:
 - asterisk: what Asterisk says of the trunks (asterisk.py), every 15 seconds, whether cisco-apps answers or not. When
             it keeps failing, it is logged when it starts failing, when the failure changes, and then once an hour
             (LOG_REPEAT_SECONDS), never at every try
-- settings: what cisco-apps shares with the applications of this host (Cisco STM needs the time zone only, for the
-            times its pages show). The last ones are kept in the database, for a start without cisco-apps
+- settings: what cisco-apps shares with the applications of this host. The last ones are kept in the database, for a
+            start without cisco-apps. (The pages' time zone comes with each session.)
 
 Everything the pages set is read again from the database each time it is used (State.current): nothing needs a restart.
 The calls go through Asterisk, a service of its own: they need neither this one nor cisco-apps.
@@ -164,8 +164,8 @@ def create_app(state: State, *, run_jobs: bool = True, admin: AdminViews | None 
                     await task
             await state.aclose()
 
-    # Starlette's own answers (404, 405, ...) carry the config page's security headers too.
-    errors = {HTTPException: admin.http_error} if admin is not None else None
+    # Starlette's own answers (404, 405, 500...) are the pages' too, with their security headers.
+    errors = {HTTPException: admin.http_error, Exception: admin.server_error} if admin is not None else None
     app = Starlette(routes=[*admin_routes, Route("/health", health)], lifespan=lifespan, exception_handlers=errors)
     # No "add/remove the trailing slash" redirects: behind Apache they would point
     # browsers to the backend's own address (http://cisco-stm/..., Apache's name for it).

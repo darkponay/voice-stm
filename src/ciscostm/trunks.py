@@ -37,7 +37,11 @@ _NUMBER = re.compile(r"[1-9][0-9]{6,14}")
 
 
 class TrunkError(Exception):
-    """A trunk cannot be written: the message says why, for the page."""
+    """A trunk cannot be written: the message says why, for the page. `key`: the field whose value another trunk has."""
+
+    def __init__(self, message: str, key: str = "") -> None:
+        super().__init__(message)
+        self.key = key
 
 
 @dataclass(frozen=True)
@@ -211,6 +215,8 @@ class Trunks:
         return [_trunk(r) for r in self.store._read("SELECT * FROM trunk ORDER BY name")]
 
     def get(self, id: int) -> Trunk | None:
+        if id >= 2**63:  # typed in the address: more than SQLite takes
+            return None
         rows = self.store._read("SELECT * FROM trunk WHERE id = ?", (id,))
         return _trunk(rows[0]) if rows else None
 
@@ -239,8 +245,8 @@ class Trunks:
                                (_secret(id), password, _now(), by))
         except sqlite3.IntegrityError as problem:
             if "cucm_port" in str(problem):
-                raise TrunkError(f"Another trunk uses the CUCM port {trunk.cucm_port}.") from None
-            raise TrunkError(f"There is already a trunk named “{trunk.name}”.") from None
+                raise TrunkError(f"Another trunk uses the CUCM port {trunk.cucm_port}.", "cucm_port") from None
+            raise TrunkError(f"There is already a trunk named “{trunk.name}”.", "name") from None
         return id
 
     def delete(self, id: int) -> None:

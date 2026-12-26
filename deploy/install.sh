@@ -5,7 +5,7 @@
 #
 #   bash deploy/install.sh [--dry-run] [--host svc.example.net] [--repo URL]
 #
-# cisco-apps comes first, at level 7 or later (its docs/setup.md, "Install"): it installs every
+# cisco-apps comes first, at level 8 or later (its docs/setup.md, "Install"): it installs every
 # Debian package Cisco STM needs (Python, git, Apache...), Apache's modules, the host's two sites, CUCM's
 # images, and the host's login page, https://<host>/, which every application shares. This script checks it
 # (cisco-apps-update --require) and installs no package itself, then adds only Cisco STM's own pieces: its
@@ -47,12 +47,12 @@ ASTERISK=$PREFIX/asterisk
 ASTERISK_UNIT=/etc/systemd/system/cisco-stm-asterisk.service
 APACHE=/etc/apache2
 # cisco-apps, the host's foundation, and the level of it Cisco STM relies on (cisco-apps'
-# docs/developers/contract.md, "Levels"): level 7, the shared login (level 6) and the library with the
-# pages' common parts; from level 5, Cisco STM's preset and the Debian packages that compile Asterisk;
-# from level 3, git (to clone and pull this repository), ca-certificates (HTTPS to GitHub, PyPI and
-# asterisk.org), curl and sudo (the documentation's "sudo -u cisco-stm cisco-stm ...").
+# docs/developers/contract.md, "Levels"): level 8, the library that draws the pages and CUCM's images it
+# uses; from level 6, the shared login; from level 5, Cisco STM's preset and the Debian packages that
+# compile Asterisk; from level 3, git (to clone and pull this repository), ca-certificates (HTTPS to
+# GitHub, PyPI and asterisk.org), curl and sudo (the documentation's "sudo -u cisco-stm cisco-stm ...").
 CISCO_APPS=/usr/local/sbin/cisco-apps-update
-CISCO_APPS_LEVEL=7
+CISCO_APPS_LEVEL=8
 CISCO_APPS_CLIENT=/opt/cisco-apps/src/client   # the library, installed in Cisco STM's own environment
 APPS=/etc/cisco-apps.d
 PRODUCT=$APPS/cisco-stm.toml             # Cisco STM's product file: the shared login and its menu

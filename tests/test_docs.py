@@ -7,13 +7,17 @@ import html
 import re
 from pathlib import Path
 
+import ciscoapps_client
+from ciscoapps_client import forms, texts
+from ciscoapps_client.pages import VIOLATION
+
 from ciscostm import cli, generator
 from ciscostm.asterisk import Asterisk, Live
 from ciscostm.config import BOOTSTRAP, MAX_CUCM_PORTS, SipConfig
 from ciscostm.store import Store
 from ciscostm.trunks import BY_IP, PROVIDERS, Trunk, Trunks
+from ciscostm.web import settings
 from ciscostm.web import trunks as pages
-from ciscostm.web.fields import FIELDS, WHOLE_PROBLEMS, as_text
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -42,11 +46,10 @@ def flat(text: str) -> str:
 
 def test_the_reference_lists_every_setting_with_its_default():
     table = {row[1].strip("`"): row for row in rows(section("reference.md", "Settings"))}
-    assert list(table) == list(FIELDS)
-    for key, field in FIELDS.items():
-        value = as_text(field, getattr(SipConfig(), key.split(".", 1)[1]))
-        value = dict(field.choices).get(value, value).replace("\n", ", ") or "empty"
-        assert table[key][0] == field.label and table[key][2] == value, key
+    assert list(table) == [f.key for f in settings.FIELDS]
+    for f in settings.FIELDS:
+        value = forms.in_words(f, getattr(SipConfig(), f.key.split(".", 1)[1])) or "empty"
+        assert table[f.key][0] == f.label and table[f.key][2] == value, f.key
     assert f"1 to {MAX_CUCM_PORTS}" in table["sip.cucm_port_count"][3]
 
 
@@ -58,16 +61,12 @@ def test_the_reference_lists_every_setting_of_the_file():
 
 def test_the_reference_lists_every_field_of_a_trunk_with_its_first_value():
     table = {row[0]: row[1] for row in rows(section("reference.md", "The fields of a trunk"))}
-    assert list(table) == [f.label for f in pages.ALL_FIELDS]
-    new = Trunk()
-    for f in pages.ALL_FIELDS:
-        if f.kind == "password":
-            continue
-        value = as_text(f, getattr(new, f.key))
-        if f.kind == "checks":
-            value = ", ".join(dict(f.choices)[v] for v in getattr(new, f.key))
-        value = dict(f.choices).get(value, value)
-        assert table[f.label] in ((value,) if value else ("", "empty")), f.label
+    assert list(table) == [f.label for f in pages.FIELDS]
+    for f in pages.FIELDS:
+        if f.kind != "password":
+            value = forms.in_words(f, getattr(Trunk(), f.key))
+            value = {"True": "checked", "False": "not checked"}[value] if f.kind == "bool" else value
+            assert table[f.label] in ((value,) if value else ("", "empty")), f.label
     text = section("reference.md", "The fields of a trunk")
     assert f"`{PROVIDERS['ovh'].defaults['server']}`" in text and PROVIDERS["ovh"].title in text
 
@@ -109,15 +108,20 @@ def test_the_messages_quoted_are_the_ones_of_the_pages():
     assert pages.TO_APPLY in use and pages.APPLIED in use and pages.APPLIED in setup
     assert pages.TO_APPLY.split(":")[0] in setup and pages.TO_APPLY.split(":")[0] in help_
     assert pages.APPLY_SLOW in trouble and pages.PASSWORD_AGAIN in trouble
-    assert next(text for key, _name, text in WHOLE_PROBLEMS if "overlap" in key) in trouble
+    assert pages.APPLY_SENT in use and settings.RULES[0][2] in trouble
+    # The library's sentences, with a name or a number in the place of "...".
+    assert VIOLATION.split(" This may")[0] in trouble and texts.FORM_USED.split(" Check")[0] in trouble
+    assert texts.required("...") in trouble and texts.not_unique("CUCM Port") in trouble and texts.gone(3) in trouble
+    assert texts.not_the_same("Password") in trouble and texts.UPDATED in setup and texts.ADDED in setup
+    for what in ("This trunk", "This configuration"):
+        by = "..." if what == "This trunk" else ""
+        assert texts.changed_meanwhile(what, by).removeprefix("Update failed. ").split(" while")[0] in trouble
     names = re.search(r"Asterisk did not load ([\w-]+(?:, [\w-]+)+)\. The previous configuration is back", trouble)[1]
     assert names.split(", ") == sorted(names.split(", "))  # as asterisk.py names them
     for text in ("The previous configuration is back in service", "Asterisk did not start again",
                  "Another administrator is applying the configuration: try again in a moment",
                  "Every CUCM port is taken: raise “Number of CUCM Ports” on System > SIP Settings.",
                  "The previous configuration is back, but Asterisk does not answer: see",
-                 "This form was already sent, or its page is too old: nothing was done again.",
-                 "Form refused (expired page): reload the page and try again.",
                  # The installer's.
                  "the source downloaded is not the one expected", "Compiling (this takes a while)...", "the build failed",
                  "configure failed", "Asterisk did not start", "Cisco STM did not start",
@@ -154,7 +158,7 @@ def test_every_command_is_in_the_documentation():
 
 def test_the_fields_named_are_the_ones_of_the_pages():
     """A field renamed on a page is renamed in the documentation and in the online help too."""
-    labels = {f.label for f in (*pages.ALL_FIELDS, *FIELDS.values())}
+    labels = {f.label for f in (*pages.FIELDS, *settings.FIELDS)}
     named = {"Provider Addresses", "Called Number Read From", "Maximum Calls", "Allow International Calls", "Other Numbers",
              "Caller's Number Sent In", "Codecs", "Emergency Numbers", "Numbers Sent to CUCM", "Public Address"}
     assert named <= labels
@@ -166,8 +170,10 @@ def test_the_fields_named_are_the_ones_of_the_pages():
 
 def test_what_is_in_bold_in_the_instructions_is_on_a_page():
     """In bold in the tables and the steps: a field, a button or a menu of Cisco STM's pages, or one of CUCM's."""
-    on_pages = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "src" / "ciscostm").rglob("*.*")
-                       if path.suffix in (".html", ".py"))
+    library = Path(ciscoapps_client.__file__).parent  # the buttons and the words of every application
+    on_pages = "".join(path.read_text(encoding="utf-8") for folder in (ROOT / "src" / "ciscostm", library)
+                       for path in folder.rglob("*.*") if path.suffix in (".html", ".py"))
+    on_pages += "Confirm Password"  # the second field of a password: the library makes its label
     cucms = {"External Phone Number Mask", "Run On All Active Unified CM Nodes",  # not in the steps the trunk's page lists
              "System > Installed Applications"}  # Cisco Apps'
     sentences = {"Another program has a port", "Asterisk's files were changed by hand or damaged",

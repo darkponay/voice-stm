@@ -60,6 +60,14 @@ def test_failed_write_changes_nothing(store):
     assert store.settings() == {"sip.external_address": "a.example.test"} and store.secret("trunk.1.password") is None
 
 
+def test_a_setting_written_by_hand_is_given_as_it_is(store):
+    """A null is a setting not set; a text that is not JSON is left to config.py, and the page can replace it."""
+    with store._write() as db:
+        db.executemany("INSERT INTO setting (key, value, set_at, set_by) VALUES (?, ?, '', NULL)",
+                       [("a.nothing", "null"), ("a.text", "not JSON"), ("a.number", "5")])
+    assert store.settings() == {"a.text": "not JSON", "a.number": 5}
+
+
 def test_the_shared_settings_are_one_row_replaced_each_time(store):
     assert store.shared_settings() is None
     store.keep_shared_settings('{"version": 1}')

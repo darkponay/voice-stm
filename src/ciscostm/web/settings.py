@@ -1,250 +1,234 @@
-"""The settings page (System menu): every setting of config.PAGE_SETTINGS, set from the page.
+"""System > SIP Settings: what every trunk shares (config.PAGE_SETTINGS).
 
-    GET  /ui/settings/sip, POST .../save       “SIP Settings”; “Apply Config” there is web/trunks.py's
+    GET  /ui/settings/sip
+    POST /ui/settings/sip/save    its buttons Save and Set to Default; Apply Config is the trunks' (web/trunks.py)
 
-CUCM's settings, the administrators and the time zone are the same for every application of the host: they are set on
-Cisco Apps Administration, not here.
-
-Each field shows its value and where it comes from: “database” (set on this page, kept in the
-database) or “default” (these settings are never read from config.toml). “Save” writes only the
-settings changed on the page (“Revert to the Default Value” unsets one), after checking
-them as Cisco STM checks its configuration at start. A page saved over settings another admin
-changed since it was shown is refused (409) with the current values. They go in service with “Apply Config”.
+The database keeps only the values that are not the default. A page saved over settings that somebody changed since it was
+shown is refused, with the current values.
 """
 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 import sqlite3
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+from ciscoapps_client import Session, forms, texts
+from ciscoapps_client.forms import Field, Group, Row
+from ciscoapps_client.pages import SAVE, SET_TO_DEFAULT, Button
 from starlette.requests import Request
 from starlette.responses import Response
+from starlette.routing import Route
 
-from ciscostm import config as config_mod
-from ciscostm.config import Config, ConfigError
+from ciscostm import config
+from ciscostm.config import FORMATS, MAX_CUCM_PORTS, ConfigError, SipConfig
 from ciscostm.store import StoreError
-from ciscostm.web import fields
-from ciscostm.web.fields import FIELDS
-from ciscostm.web.status import UPDATE, succeeded
-
-if TYPE_CHECKING:
-    from ciscoapps_client import Session
-
-    from ciscostm.server import State
 
 log = logging.getLogger(__name__)
 
-SETTINGS_BODY = 32 * 1024
+PATH = "/settings/sip"
+TITLE = "SIP Settings"
 
 
-@dataclass(frozen=True)
-class Page:
-    name: str
-    path: str
-    title: str
-    legend: str
-    keys: tuple[str, ...]
+def values_of(sip: SipConfig) -> dict[str, Any]:
+    """{"sip.<name>": the value}, as the database keeps it: a list, never a tuple."""
+    return {f"sip.{name}": list(value) if isinstance(value, tuple) else value
+            for name, value in dataclasses.asdict(sip).items()}
 
 
-PAGES = {p.name: p for p in (
-    Page("sip", "/settings/sip", "SIP Settings", "SIP Settings",
-         ("sip.gateway_ip", "sip.cucm_nodes", "sip.cucm_transport", "sip.cucm_format", "sip.cucm_port_first",
-          "sip.cucm_port_count", "sip.external_address", "sip.local_networks", "sip.provider_port",
-          "sip.provider_tls_port", "sip.rtp_first", "sip.rtp_last", "sip.emergency_numbers")),
-)}
-assert sorted(k for p in PAGES.values() for k in p.keys) == sorted(config_mod.PAGE_SETTINGS), "one page per setting"
+DEFAULTS = values_of(SipConfig())
 
-# What the pages say.
-NOTHING_CHANGED = "Nothing changed."  # after CUCM's "Update successful" (web/status.py)
-NOT_SAVED = "Nothing was saved."
-CHANGED_MEANWHILE = ("These settings were changed meanwhile by {by}: nothing was saved. The page shows their "
-                     "current values: make your changes again, then “Save”.")
-SAVED = "Settings saved ({count}): they go in service with “Apply Config”."
+
+def _port(key: str, label: str, help: str) -> Field:
+    return Field(key, label, "int", required=True, size=6, low=1024, high=65535, default=DEFAULTS[key], help=help)
+
+
+# The addresses of this server and of CUCM have no default: Set to Default leaves them as they are.
+GROUPS = (
+    ("Cisco Unified CM Information", (
+        Field("sip.gateway_ip", "This Server's Address", size=20, error="Type an IPv4 address, or nothing.",
+              help="The IPv4 address where CUCM reaches this server. It is only shown on a trunk's page, in what to set in "
+                   "CUCM."),
+        Field("sip.cucm_nodes", "CUCM Nodes", "words", size=20, after="(one per line)",
+              error="One IPv4 address per line, 8 at most.",
+              help="The IPv4 addresses of the nodes that run the Cisco CallManager service, one per line, 8 at most. Incoming "
+                   "calls go to the first one; if it does not answer, to the next. Calls to the providers are taken from "
+                   "these addresses only."),
+        Field("sip.cucm_transport", "Transport to CUCM", "choice", (("tcp", "TCP"), ("udp", "UDP")),
+              default=DEFAULTS["sip.cucm_transport"],
+              help="The same as in the SIP Trunk Security Profile in CUCM."),
+        Field("sip.cucm_format", "Numbers Sent to CUCM", "choice", tuple(FORMATS.items()), default=DEFAULTS["sip.cucm_format"],
+              help="How the called and the calling numbers are written on incoming calls. CUCM's own calls may be written in "
+                   "any of these forms: Cisco STM recognizes them."),
+    )),
+    ("Cisco Unified CM Port Information", (
+        _port("sip.cucm_port_first", "First CUCM Port",
+              "Each trunk has a port of its own on CUCM's side, from this one: it is how Cisco STM knows which provider CUCM "
+              "chose."),
+        Field("sip.cucm_port_count", "Number of CUCM Ports", "int", required=True, size=6, low=1, high=MAX_CUCM_PORTS,
+              default=DEFAULTS["sip.cucm_port_count"], help="There are as many trunks at most."),
+    )),
+    ("Network Address Translation (NAT) Information", (
+        Field("sip.external_address", "Public Address", size=30, error="Type an address or a name, or nothing.",
+              help="Behind NAT, the site's public address or name: the providers send their calls and the sound there. The "
+                   "firewall must send the provider ports and the media ports to this server, from the providers' addresses "
+                   "only. Empty: no NAT."),
+        Field("sip.local_networks", "Local Networks", "words", size=20, after="(one per line)",
+              default=DEFAULTS["sip.local_networks"], error="One IPv4 network per line, like 10.0.0.0/8.",
+              help="The networks that this server reaches without NAT, one per line. They count only with a Public Address."),
+    )),
+    ("Provider Port Information", (
+        _port("sip.provider_port", "Provider Port (UDP and TCP)", "Where this server takes the providers' calls."),
+        _port("sip.provider_tls_port", "Provider Port (TLS)", "The same, for the trunks over TLS."),
+    )),
+    ("Media Port Information", (
+        _port("sip.rtp_first", "First Media Port", "The sound of the calls uses the UDP ports from this one."),
+        _port("sip.rtp_last", "Last Media Port", "To this one. A call uses 4 ports."),
+    )),
+    ("Emergency Number Information", (
+        Field("sip.emergency_numbers", "Emergency Numbers", "words", size=20, after="(one per line)",
+              default=DEFAULTS["sip.emergency_numbers"], error="Numbers of 2 to 6 digits, one per line.",
+              help="They always go through, whatever a trunk's number of calls and blocked prefixes. The list holds France's at "
+                   "first: in another country, replace them with that country's, one per line, of 2 to 6 digits. A number that "
+                   "is not in the list is refused when the trunk already has its Maximum Calls."),
+    )),
+)
+FIELDS = tuple(field for _legend, fields in GROUPS for field in fields)
+
+# The rules between several settings: (what config.py says, the field that it concerns, what the page says).
+RULES = (
+    ("the SIP ports overlap", "sip.provider_port",
+     "The provider ports, the CUCM ports and the media ports must all be different."),
+    ("sip.rtp_last must be after", "sip.rtp_last", "The last media port must come after the first one."),
+    ("go past 65535", "sip.cucm_port_count", "The CUCM ports go past 65535."),
+)
+RESTART = ("A change of a port, of the transport to CUCM, of the public address or of the local networks makes Asterisk start "
+           "again: Apply Config asks first, because the calls in progress are cut.")
+
+
+def broken_rule(exc: ConfigError) -> dict[str, str]:
+    """{the field, or "" for the whole configuration: what the page says}"""
+    for fragment, key, sentence in RULES:
+        if fragment in str(exc):
+            return {key: sentence}
+    return {"": f"The configuration is refused ({exc})."}
 
 
 @dataclass
 class Saved:
-    """The settings as saved now: what “Apply Config” puts in service."""
+    """The settings as they are saved now."""
 
-    cfg: Config  # the bootstrap file, with the database's settings
-    settings: dict[str, Any]  # store.settings()
-    info: dict[str, tuple[str, str | None]]  # store.setting_info()
-    default_cfg: Config | None  # without the database's settings: the defaults (“Revert to the Default Value”)
-    problem: str | None = None  # why the saved settings could not be read (the running ones are shown)
-
-
-def load_saved(state: State) -> Saved:
-    """The saved settings (in a worker thread: it reads the database and the file)."""
-    store = state.store
-    problem = None
-    try:
-        settings = store.settings()
-    except StoreError as exc:
-        settings, problem = {}, "The database's settings are not readable ({reason}).".format(reason=exc)
-    info = store.setting_info()
-    try:
-        cfg = fields.whole(state.cfg.path, settings)
-    except ConfigError as exc:
-        cfg = state.cfg
-        key, text = fields.whole_problem(exc)
-        if key is not None:  # a rule the pages word themselves (fields.WHOLE_PROBLEMS)
-            problem = ("The saved settings do not give a valid configuration: {problem} The page shows the ones in "
-                       "service.").format(problem=text)
-        else:
-            problem = ("The saved settings do not give a valid configuration ({reason}): the page shows the ones in "
-                       "service.").format(reason=exc)
-    try:
-        default_cfg = config_mod.load(state.cfg.path)
-    except ConfigError:
-        default_cfg = None
-    return Saved(cfg, settings, info, default_cfg, problem)
-
-
-def _log_value(key: str, value: Any) -> str:
-    if value is None:
-        return f"{key} back to its default"
-    return f"{key} = {value!r}"
-
-
-def _changed_by(page: Page, saved: Saved) -> str:
-    """Who last set one of the page's settings: who changed them meanwhile."""
-    changed = [saved.info[k] for k in page.keys if k in saved.info]
-    by = max(changed)[1] if changed else None  # (set_at, set_by): the latest
-    return by or "another admin"
+    stored: dict[str, Any]  # what the database holds
+    values: dict[str, Any]  # every setting, with the defaults
+    problem: str = ""  # why the database's cannot be used: somebody changed it by hand
 
 
 class SettingsPages:
-    """The System menu's settings (a mixin of AdminViews)."""
+    """(a part of AdminViews)"""
 
-    def _page_of(self, request: Request) -> Page:
-        return PAGES[request.url.path.split("/")[3]]
+    def settings_routes(self) -> list[Route]:
+        return [Route(f"/ui{PATH}", self.settings),
+                Route(f"/ui{PATH}/save", self.save_settings, methods=["POST"])]
 
-    def _digest(self, page: Page, saved: Saved) -> str:
-        return fields.digest(saved.settings, page.keys)
-
-    def _rows(self, page: Page, saved: Saved, values: dict[str, Any] | None, reverts: set[str]) -> list[dict]:
-        rows = []
-        for key in page.keys:
-            spec = FIELDS[key]
-            value = fields.shown(saved.cfg, key) if values is None or key not in values else values[key]
-            default_cfg = saved.default_cfg
-            rows.append({
-                "field": fields.filled(spec),
-                "text": fields.as_text(spec, value),
-                "origin": saved.cfg.origins.get(key, "default"),
-                "info": saved.info.get(key),
-                "default_text": fields.as_text(spec, fields.shown(default_cfg, key)) if default_cfg is not None
-                else None,
-                "revert": key in reverts,
-            })
-        return rows
-
-    def _settings_page(
-        self, session: Session, page: Page, saved: Saved, status: int = 200, *, values: dict[str, Any] | None = None,
-        errors: dict[str, str] | None = None, error: str | None = None,
-        reverts: set[str] | None = None, digest: str | None = None,
-    ) -> Response:
-        if saved.problem:
-            session.flash.append(("warning", saved.problem))
-        return self._render(
-            "settings.html",
-            session,
-            status,
-            title=page.title,
-            page=page,
-            pages=PAGES,
-            rows=self._rows(page, saved, values, reverts or set()),
-            errors=errors or {},
-            error=error,
-            digest=digest or self._digest(page, saved),
-        )
-
-    async def settings_view(self, request: Request) -> Response:
+    async def settings(self, request: Request) -> Response:
         session, refused = await self._guard(request, post=False)
         if refused is not None:
             return refused
-        page = self._page_of(request)
-        saved = await asyncio.to_thread(load_saved, self.state)
-        session.flash.extend(self._trunk_warnings())
-        return self._settings_page(session, page, saved)
+        return self._settings_page(session, await asyncio.to_thread(self._saved))
 
-    async def settings_save(self, request: Request) -> Response:
-        """“Save” of a settings page."""
-        session, refused = await self._guard(request, post=True)
+    def _settings_page(self, session: Session, saved: Saved, status: int = 200, *, shown: Mapping[str, Any] | None = None,
+                       errors: Mapping[str, str] | None = None, messages: Iterable[tuple[str, str]] = ()) -> Response:
+        """`shown`: what the fields hold instead of the saved values; `errors`: what is wrong with it."""
+        shown, errors = shown or {}, errors or {}
+
+        def row(f: Field) -> Row:
+            return Row(f, shown.get(f.key, forms.as_text(f, saved.values[f.key])), errors.get(f.key, ""))
+
+        problem = [("error", saved.problem)] if saved.problem else []
+        return self.page(
+            "ciscoapps/form.html", session, status, title=TITLE, topic="sip-settings", related=[("trunks", "Trunks")],
+            buttons=[SAVE, SET_TO_DEFAULT, Button("Apply Config", "apply", post="/trunks/apply", hidden={"back": "sip"})],
+            messages=[("error", forms.refused(errors, FIELDS))] if errors else messages,
+            notices=[*problem, *self._trunk_notices()], notes=[RESTART],
+            groups=[*(Group(legend, [row(f) for f in fields], parameters=True) for legend, fields in GROUPS),
+                    *(forms.unusable(FIELDS, saved.stored, saved.values) if saved.problem else [])],
+            save=f"{PATH}/save", digest=forms.digest(saved.stored))
+
+    async def save_settings(self, request: Request) -> Response:
+        session, form, refused = await self._posted(request, back=PATH)
         if refused is not None:
             return refused
-        page = self._page_of(request)
-        form, refused = await self._form(request, session, max_files=0, max_fields=60, back=page.path)
-        if refused is not None:
-            return refused
-        saved = await asyncio.to_thread(load_saved, self.state)
-        reverts = {k for k in form.getlist("revert") if k in page.keys and saved.cfg.origins.get(k) == "database"}
-        if str(form.get("digest") or "") != self._digest(page, saved):
-            log.warning("%s saved “%s” over settings changed meanwhile: refused", session.userid, page.title)
-            return self._settings_page(session, page, saved, 409, error=CHANGED_MEANWHILE.format(
-                by=_changed_by(page, saved)))
-
-        # What was typed, as it would be stored; the fields the form does not have keep their value.
-        values: dict[str, Any] = {}
-        errors: dict[str, str] = {}
-        for key in page.keys:
-            spec = FIELDS[key]
-            raw = form.get(spec.name)
-            if raw is None or key in reverts:
-                values[key] = fields.shown(saved.cfg, key)
-                continue
-            try:
-                values[key] = fields.parse(spec, str(raw))
-            except fields.FieldProblem as problem:
-                errors[key] = problem.message
-                values[key] = fields.parse_lenient(spec, str(raw))
-
-        def again(status: int, **context) -> Response:
-            context.setdefault("values", values)
-            context.setdefault("errors", errors)
-            context.setdefault("reverts", reverts)
-            return self._settings_page(session, page, saved, status, digest=str(form.get("digest") or ""), **context)
-
-        changes = {k: v for k, v in values.items() if k not in reverts and k not in errors
-                   and v != fields.shown(saved.cfg, k)}
-        changes.update({k: None for k in reverts})
-        errors.update(fields.problems({k: v for k, v in changes.items() if v is not None}, self.state.cfg.path))
-        if errors:
-            return again(400, error=fields.refused(len(errors)) + " " + NOT_SAVED)
+        saved = await asyncio.to_thread(self._saved)
+        if form.get("digest") != forms.digest(saved.stored):
+            return self._settings_changed(session, saved)
+        typed = forms.read(FIELDS, form, check=self._why_not)
+        if form.get("action") == SET_TO_DEFAULT.action:  # nothing is saved
+            defaults = {f.key: forms.as_text(f, f.default) for f in FIELDS if f.has_default}
+            return self._settings_page(session, saved, shown={**typed.texts, **defaults},
+                                       messages=[("warning", texts.SUGGESTED)])
+        if typed.errors:
+            return self._settings_page(session, saved, 400, shown=typed.texts, errors=typed.errors)
+        changes = forms.to_write(typed.values, saved.stored, DEFAULTS)
         if not changes:
-            succeeded(session.flash, UPDATE, NOTHING_CHANGED, kind="info")
-            return self._redirect(page.path)
-        merged = {k: v for k, v in {**saved.settings, **changes}.items() if v is not None}
+            session.flash.append(("info", texts.NO_CHANGE))
+            return self._redirect(PATH)
         try:
-            fields.whole(self.state.cfg.path, merged)
+            self._parse({**saved.stored, **changes})
         except ConfigError as exc:
-            key, text = fields.whole_problem(exc)
-            return again(400, errors={key: text} if key in page.keys else {}, error=text + " " + NOT_SAVED)
-        written = await asyncio.to_thread(self._write_settings, page, str(form.get("digest") or ""), changes,
-                                          session.userid)
-        if written is None:
-            return again(500, error="The settings could not be saved (database)." + " " + NOT_SAVED)
-        if not written:
-            fresh = await asyncio.to_thread(load_saved, self.state)
-            return self._settings_page(session, page, fresh, 409,
-                                       error=CHANGED_MEANWHILE.format(by=_changed_by(page, fresh)))
-        log.info("%s saved “%s”: %s", session.userid, page.title,
-                 "; ".join(_log_value(k, v) for k, v in changes.items()))
-        succeeded(session.flash, UPDATE, SAVED.format(count=len(changes)))
-        return self._redirect(page.path)
-
-    def _write_settings(self, page: Page, shown_digest: str, changes: dict[str, Any], by: str) -> bool | None:
-        """Write, unless the page's settings changed since the check (False), in one worker
-        thread right after reading them again. None: the database refused."""
-        store = self.state.store
+            return self._settings_page(session, saved, 400, shown=typed.texts, errors=broken_rule(exc))
         try:
-            if fields.digest(store.settings(), page.keys) != shown_digest:
-                return False
-            store.set_settings(changes, by)
+            written = await asyncio.to_thread(self._write_settings, saved.stored, changes, session.userid)
         except (StoreError, sqlite3.Error) as exc:
-            log.error("%s: saving “%s” failed: %s", by, page.title, exc)
-            return None
+            log.error("%s: saving “%s” failed: %s", session.userid, TITLE, exc)
+            return self._settings_page(session, saved, 500, shown=typed.texts,
+                                       errors={"": "The database could not be written."})
+        if not written:
+            return self._settings_changed(session, await asyncio.to_thread(self._saved))
+        log.info("%s saved “%s”: %s", session.userid, TITLE, "; ".join(
+            f"{key} back to its default" if value is None else f"{key} = {value!r}" for key, value in changes.items()))
+        session.flash.append(("info", texts.UPDATED))
+        return self._redirect(PATH)
+
+    def _settings_changed(self, session: Session, saved: Saved) -> Response:
+        """Somebody else saved the settings while the page was open: the page again, with their values. It does not say who:
+        a value put back to its default leaves no trace of it."""
+        log.warning("%s saved “%s” over settings changed meanwhile: refused", session.userid, TITLE)
+        return self._settings_page(session, saved, 409,
+                                   messages=[("error", texts.changed_meanwhile("This configuration"))])
+
+    def _why_not(self, f: Field, value: Any) -> str | None:
+        """What config.py refuses in one value. Not in a number: its field has its limits, and the rules between the ports
+        need them all."""
+        if f.kind != "int":
+            try:
+                self._parse({f.key: value})
+            except ConfigError:
+                return f.error
+        return None
+
+    def _parse(self, stored: Mapping[str, Any]) -> SipConfig:
+        """The settings that these values give, as the service would use them. Raises ConfigError."""
+        return config.parse({}, self.state.cfg.path, {k: v for k, v in stored.items() if v is not None}).sip
+
+    # ----- the database: in a thread, the other pages do not wait for it --------------------------
+
+    def _saved(self) -> Saved:
+        store, stored = self.state.store, {}
+        try:
+            stored = store.settings()
+            return Saved(stored, values_of(self._parse(stored)))
+        except (StoreError, ConfigError) as exc:
+            return Saved(stored, values_of(self.state.current().sip),
+                         f"The settings saved in the database cannot be used ({exc}): the page shows those in service.")
+
+    def _write_settings(self, shown: Mapping[str, Any], changes: Mapping[str, Any], by: str) -> bool:
+        """Nothing is written (False) when somebody saved since `shown` was read."""
+        store = self.state.store
+        if store.settings() != shown:
+            return False
+        store.set_settings(changes, by)
         return True
