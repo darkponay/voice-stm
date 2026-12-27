@@ -14,6 +14,8 @@ It also works with the providers that recognize your server by its IP address, w
 
 It is for the administrator of a CUCM who has an account with one or more SIP providers.
 
+![Find and List Trunks: eight trunks with their status, one refused by its provider, one that CUCM does not answer](docs/images/trunks.png)
+
 ## What it does
 
 - **One page per trunk**: the provider's server and account, the numbers, the codecs, the number of calls.

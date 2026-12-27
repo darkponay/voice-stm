@@ -49,7 +49,11 @@ The same on the server's command line, as root: `voice-apps-install https://gith
    About page opens, with "Trunks: none yet".
 2. Open **System > SIP Settings**. Type **This Server's Address** (the IPv4 address CUCM reaches it at) and **CUCM
    Nodes** (the IPv4 addresses of the nodes that run the Cisco CallManager service, one per line).
-3. If this server is behind NAT, type also the **Public Address** of your site.
+
+   ![SIP Settings: this server's address, two CUCM nodes, the public address, the ports and the emergency numbers](images/sip-settings.png)
+
+3. If this server is behind NAT, type also the **Public Address** of your site, and in **Local Networks** the networks
+   that this server reaches without NAT, CUCM's among them (every private network is there at first).
 4. **Outside France, replace the Emergency Numbers** with those of your country, such as 911 or 999. The list holds
    France's at first (112, 15, 17, 18, 114, 115, 119).
 5. Click **Save**. The Status box says "Update successful", and that what is saved is not in service yet.

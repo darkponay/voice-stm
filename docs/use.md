@@ -22,6 +22,8 @@ The **Status** box, at the top of each page, says what the last action did and w
 
 Every administrator manages every trunk. Each change is logged with the administrator's user ID.
 
+The pictures in these documents show made-up data, with simple icons in place of CUCM's.
+
 ## Add a trunk
 
 1. Open **Device > Trunk** and click **Add New**.
@@ -41,6 +43,8 @@ Every administrator manages every trunk. Each change is logged with the administ
    | **Maximum Calls** | both ways together, as your contract allows |
    | **CUCM Port** | leave it empty: a free port is chosen |
 
+   ![Trunk Configuration: the top of a new trunk's page, filled in with the provider's account, its server and the numbers](images/trunk.png)
+
    The other fields have a value that suits most providers:
    [The fields of a trunk](reference.md#the-fields-of-a-trunk).
 4. Click **Save**. The Status box says "Add successful". The trunk's status is "Not applied yet".
@@ -58,6 +62,9 @@ when your changes are done."
    of the public address or of the local networks on **System > SIP Settings**, Asterisk must start again. The page
    then asks first, and shows how many calls are in progress: they are cut. Click **Apply Config** once more to go
    on, or **Cancel** and come back at a quiet moment.
+
+   ![Apply Config: the page that asks before Asterisk starts again, with five calls in progress](images/apply-config.png)
+
 3. The Status box says "Apply Config request was sent successfully.", then "The configuration is in service." If it
    says something else, nothing is lost:
    [Apply Config is refused](troubleshoot.md#apply-config-is-refused).
@@ -65,7 +72,11 @@ when your changes are done."
 ## Add the trunk in CUCM
 
 STM changes nothing in CUCM. Once a trunk is saved, the bottom of its page, "To Set in Cisco Unified CM Administration",
-gives the values to type there:
+gives the values to type there.
+
+![To Set in Cisco Unified CM Administration: the CUCM pages, their fields and the values for the trunk Provider A](images/trunk-in-cucm.png)
+
+In this order:
 
 1. **System > Security > SIP Trunk Security Profile**: a profile for this trunk, "Non Secure". Its **Incoming Port** is
    the trunk's CUCM port. This is how the provider's calls reach this trunk of CUCM and no other.

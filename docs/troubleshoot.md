@@ -73,8 +73,9 @@ configuration file, `sudo -u voice-stm voice-stm check` shows it too.
 
 After a correction: `systemctl restart voice-stm`.
 
-A warning `config.toml still sets ...`, or `config.toml still has a [cucm] section`, stops nothing. The setting is
-ignored: it is on the pages, or on Voice Apps Administration for what every application shares. Remove it from the file.
+A warning `config.toml ...: ignored, ... Remove it from config.toml` stops nothing. What it names has no effect in this
+file: it is set on the pages, or on Voice Apps Administration for what every application shares. Remove it from the
+file.
 
 ## The status of a trunk
 
